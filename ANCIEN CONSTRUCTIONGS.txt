@@ -1,0 +1,148 @@
+// ==========================================
+// GESTION DU MODE CONSTRUCTION ET MULTI-APPARTEMENTS
+// ==========================================
+
+function doPostConstruction(e) {
+  let result = {};
+  try {
+    let params = JSON.parse(e.postData.contents);
+    const action = params.action;
+
+    if (action === 'creerNouvelAppartement') {
+      result = creerNouvelAppartement(params.username);
+    } else if (action === 'sauvegarderPlanConstruction') {
+      result = sauvegarderPlanConstruction(params.username, params.aptId, params.donneesPlan, params.coutConstruction);
+    } else if (action === 'agrandirTerrain') {
+      result = agrandirTerrain(params.username, params.aptId, params.coutTerrain, params.nouvelleTaille);
+    }
+  } catch(err) {
+    result = { success: false, error: err.toString() };
+  }
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// 1. Lister tous les appartements possédés par un joueur
+function getListeAppartements(username) {
+  if (!username) return { success: false, error: "Nom requis." };
+  
+  var sheet = getSheet('Appartements');
+  if (!sheet) {
+    sheet = getActiveSpreadsheet().insertSheet('Appartements');
+    sheet.appendRow(['NomUser', 'AptID', 'NomAppart', 'Meubles', 'Planchers', 'Murs', 'Fenetres', 'StructureTerrain', 'Achats', 'Derniere_MAJ']);
+  }
+  
+  var data = sheet.getDataRange().getValues();
+  var liste = [];
+  
+  for (var i = 1; i < data.length; i++) {
+    if (data[i][0] && data[i][0].toString().toLowerCase() === username.toLowerCase()) {
+      liste.push({
+        aptId: data[i][1] || "apt_1",
+        nomAppart: data[i][2] || "Appartement Principal",
+        dateMAJ: data[i][9]
+      });
+    }
+  }
+  
+  // Si le joueur n'a encore aucun appartement enregistré, on lui crée son Apt #1 gratuitement
+  if (liste.length === 0) {
+    var dateInitial = new Date();
+    sheet.appendRow([username, "apt_1", "Appartement 1", "[]", "{}", "{}", "[]", "{}", "[]", dateInitial]);
+    liste.push({ aptId: "apt_1", nomAppart: "Appartement 1", dateMAJ: dateInitial });
+  }
+  
+  return { success: true, appartements: liste };
+}
+
+// 2. Acheter un nouvel appartement pour 10.00 $
+function creerNouvelAppartement(username) {
+  if (!username) return { success: false, error: "Nom d'utilisateur requis." };
+  var PRIX_NOUVEL_APPART = 10.00;
+
+  var memSheet = getSheet('Membres');
+  var memData = memSheet.getDataRange().getValues();
+  var userRow = -1;
+  var currentArgent = 0;
+
+  for (var i = 1; i < memData.length; i++) {
+    if (memData[i][1] && memData[i][1].toString().toLowerCase() === username.toLowerCase()) {
+      userRow = i + 1;
+      currentArgent = parseFloat(memData[i][5]) || 0;
+      break;
+    }
+  }
+
+  if (userRow === -1) return { success: false, error: "Joueur introuvable." };
+  if (currentArgent < PRIX_NOUVEL_APPART) return { success: false, error: "Il vous faut 10.00 $ pour acheter un autre appartement !" };
+
+  // Soustraire 10$
+  var newArgent = Math.max(0, currentArgent - PRIX_NOUVEL_APPART);
+  memSheet.getRange(userRow, 6).setValue(newArgent);
+
+  // Générer le nouvel appartement
+  var appSheet = getSheet('Appartements');
+  var appData = appSheet.getDataRange().getValues();
+  var count = 1;
+
+  for (var j = 1; j < appData.length; j++) {
+    if (appData[j][0] && appData[j][0].toString().toLowerCase() === username.toLowerCase()) {
+      count++;
+    }
+  }
+
+  var newAptId = "apt_" + count;
+  var newNom = "Appartement " + count;
+  var dateMAJ = new Date();
+
+  // Terrain de base par défaut
+  var terrainBase = JSON.stringify({
+    largeur: 800,
+    hauteur: 600,
+    pieces: {},
+    murs: []
+  });
+
+  appSheet.appendRow([username, newAptId, newNom, "[]", "{}", "{}", "[]", terrainBase, "[]", dateMAJ]);
+
+  return { success: true, aptId: newAptId, nomAppart: newNom, argent: newArgent };
+}
+
+// 3. Sauvegarder le plan de construction sur mesure
+function sauvegarderPlanConstruction(username, aptId, donneesPlanStr, coutConstruction) {
+  if (!username || !aptId) return { success: false, error: "Données incomplètes." };
+
+  var cout = parseFloat(coutConstruction) || 0;
+  var memSheet = getSheet('Membres');
+  var memData = memSheet.getDataRange().getValues();
+  var userRow = -1;
+  var currentArgent = 0;
+
+  for (var i = 1; i < memData.length; i++) {
+    if (memData[i][1] && memData[i][1].toString().toLowerCase() === username.toLowerCase()) {
+      userRow = i + 1;
+      currentArgent = parseFloat(memData[i][5]) || 0;
+      break;
+    }
+  }
+
+  if (cout > 0) {
+    if (currentArgent < cout) return { success: false, error: "Pas assez d'argent pour valider cette construction !" };
+    currentArgent -= cout;
+    memSheet.getRange(userRow, 6).setValue(currentArgent);
+  }
+
+  var appSheet = getSheet('Appartements');
+  var appData = appSheet.getDataRange().getValues();
+
+  for (var j = 1; j < appData.length; j++) {
+    if (appData[j][0] && appData[j][0].toString().toLowerCase() === username.toLowerCase() &&
+        appData[j][1] && appData[j][1].toString() === aptId.toString()) {
+      
+      appSheet.getRange(j + 1, 8).setValue(donneesPlanStr); // Colonne StructureTerrain
+      appSheet.getRange(j + 1, 10).setValue(new Date());
+      return { success: true, argent: currentArgent };
+    }
+  }
+
+  return { success: false, error: "Appartement introuvable." };
+}

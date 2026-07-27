@@ -1,0 +1,263 @@
+// ==========================================
+// CONFIGURATION GLOBALE ET CACHE EN MÉMOIRE
+// ==========================================
+const SPREADSHEET_ID = SpreadsheetApp.getActiveSpreadsheet().getId();
+let memoizedSpreadsheet = null;
+
+function getActiveSpreadsheet() {
+  if (!memoizedSpreadsheet) {
+    memoizedSpreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
+  }
+  return memoizedSpreadsheet;
+}
+
+function getSheet(sheetName) {
+  return getActiveSpreadsheet().getSheetByName(sheetName);
+}
+
+function sheetToObjects(sheet) {
+  if (!sheet) return [];
+  const data = sheet.getDataRange().getValues();
+  if (data.length <= 1) return [];
+  const headers = data[0];
+  const rows = data.slice(1);
+  return rows.map(row => {
+    const obj = {};
+    headers.forEach((header, i) => { obj[header] = row[i]; });
+    return obj;
+  });
+}
+
+// ==========================================
+// ROUTEUR CENTRAL POST (ACHATS & SAUVEGARDES)
+// ==========================================
+function doPost(e) {
+  let result = {};
+  try {
+    let params = {};
+    if (e && e.postData && e.postData.contents) {
+      try {
+        params = JSON.parse(e.postData.contents);
+      } catch (errJson) {
+        params = e.parameter || {};
+      }
+    } else if (e && e.parameter) {
+      params = e.parameter;
+    }
+
+    const action = params.action;
+
+    if (action === 'acheterItem') {
+      result = acheterItemGlobal(params.username, params.itemName, params.prix);
+    } else if (action === 'sauvegarderAppartement') {
+      result = sauvegarderAppartementMulti(params);
+    } else if (action === 'sauvegarderPlanConstruction') {
+      result = sauvegarderPlanConstruction(params);
+    } else if (action === 'creerNouvelAppartement') {
+      result = creerNouvelAppartement(params.username);
+    } else {
+      result = { success: false, error: "Action POST non reconnue : " + action };
+    }
+  } catch(err) {
+    result = { success: false, error: err.toString() };
+  }
+
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ==========================================
+// ROUTEUR CENTRAL GET (LECTURE DE DONNÉES)
+// ==========================================
+function doGet(e) {
+  let result = {};
+  if (!e || !e.parameter) {
+    return ContentService.createTextOutput(JSON.stringify({ success: false, error: "Aucun paramètre fourni." }))
+          .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  const action = e.parameter.action;
+  let username = e.parameter.username;
+  let aptId = e.parameter.aptId || "apt_1";
+
+  try {
+    if (action === 'getArgentEtAchats') {
+      result = getArgentEtAchats(username, aptId);
+    } else if (action === 'getListeAppartements') {
+      result = getListeAppartements(username);
+    } else if (action === 'chargerAppartement') {
+      result = chargerAppartementMulti(username, aptId);
+    } else if (action === 'login') {
+      result = login(username, e.parameter.password);
+    } else if (action === 'getState') {
+      result = getJoueurState(username);
+    } else if (action === 'getMembres') {
+      result = getTousLesMembres();
+    } else if (action === 'getTaches') {
+      result = getTaches(username, e.parameter.role);
+    } else if (action === 'changerStatut') {
+      result = changerStatutTache(e.parameter.id, e.parameter.statut);
+    } else if (action === 'ajouterTache') {
+      result = ajouterTache(e.parameter.desc, parseInt(e.parameter.xp), parseFloat(e.parameter.money), e.parameter.assign);
+    } else if (action === 'creerMembre') {
+      result = creerMembre(e.parameter.nom);
+    } else if (action === 'supprimerMembre') {
+      result = supprimerMembre(e.parameter.nom);
+    } else if (action === 'getCollection') {
+      result = getCollection();
+    } else if (action === 'getEchanges') {
+      result = getEchanges(username);
+    } else if (action === 'soignerCarteComplete') {
+      result = soignerCarteComplete(username, e.parameter.cardId);
+    } else if (action === 'creerEchange') {
+      result = creerEchange(e.parameter.demandeur, e.parameter.receveur, e.parameter.maCarteId, e.parameter.saCarteId);
+    } else if (action === 'repondreEchange') {
+      result = repondreEchange(e.parameter.id, e.parameter.statut);
+    } else if (action === 'enregistrerCarteLocal') {
+      result = enregistrerCartePiocheeLocalement(e.parameter.idMembre, username, e.parameter.cardId, e.parameter.cardName, e.parameter.cardImg);
+    } else if (action === 'setPreferenceRecompense') {
+      result = setPreferenceRecompense(username, e.parameter.preference);
+    } else if (action === 'setPresenceCombat') {
+      result = setPresenceCombat(username, e.parameter.status);
+    } else if (action === 'attribuerXpHorsLigne') {
+      result = attribuerXpHorsLigne(username, parseInt(e.parameter.xp), e.parameter.preference);
+    } else if (action === 'getMembresActifs') {
+      result = getMembresActifs(username);
+    } else if (action === 'creerMatch') {
+      result = creerMatch(e.parameter.j1, e.parameter.j2);
+    } else if (action === 'rechercherDefis') {
+      result = rechercherDefis(username);
+    } else if (action === 'repondreDefi') {
+      result = repondreDefi(e.parameter.id, e.parameter.statut, e.parameter.deck, e.parameter.role);
+    } else if (action === 'jouerActionMulti') {
+      result = jouerActionMulti(e.parameter.id, username, e.parameter.type, parseInt(e.parameter.dmg), e.parameter.element);
+    } else if (action === 'attribuerArgent') {
+      result = attribuerArgent(username, parseFloat(e.parameter.money));
+    } else if (action === 'nettoyerMatchFin') {
+      if (e.parameter.deck) {
+        result = gererFinMatchHorsLigne(username, e.parameter.deck, parseInt(e.parameter.malus));
+      } else {
+        result = nettoyerMatchFin(e.parameter.id);
+      }
+    } else if (action === 'choisirAmeliorationCarte') {
+      result = choisirAmeliorationCarte(username, e.parameter.cardId, e.parameter.choix);
+    } else if (action === 'nourrirCarteLocal') {
+      result = nourrirCarteLocal(username, e.parameter.cardId);
+    } else if (action === 'nettoyerCarteLocal') {
+      result = nettoyerCarteLocal(e.parameter.cardId);
+    } else {
+      result = { success: false, error: "Action GET non reconnue : " + action };
+    }
+  } catch(err) {
+    result = { success: false, error: err.toString() };
+  }
+
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ==========================================
+// FONCTIONS CORE DU JEU PRINCIPAL (MEMBRES, CARTES, DÉFIS)
+// ==========================================
+function login(username, password) {
+  if (username && username.toLowerCase() === 'admin' && password === '1234') {
+    return { success: true, role: 'admin', user: 'Admin' };
+  }
+  const members = sheetToObjects(getSheet('Membres'));
+  const user = members.find(m => m.Nom && username && m.Nom.toLowerCase() === username.toLowerCase() && m.Role !== 'admin');
+  if (user) { return { success: true, role: 'joueur', user: user.Nom, id: user.ID_Membre }; }
+  return { success: false, message: 'Utilisateur introuvable' };
+}
+
+function getTousLesMembres() { return sheetToObjects(getSheet('Membres')); }
+
+function getJoueurState(username) {
+  const members = sheetToObjects(getSheet('Membres'));
+  const user = members.find(m => m.Nom && username && m.Nom.toLowerCase() === username.toLowerCase());
+  if (user) {
+    return { idMembre: user.ID_Membre, xp: user.XP, niveau: user.Niveau, argent: user.Argent, stateUpdate: user.State_Update, typeRecompense: user.Type_Recompense || "pokemon" };
+  }
+  return null;
+}
+
+function incrementState(username) {
+  const sheet = getSheet('Membres');
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][1] && username && (data[i][1].toString().toLowerCase() === username.toLowerCase() || username === 'Tous' || username === 'Admin')) {
+      sheet.getRange(i + 1, 7).setValue((parseInt(data[i][6]) || 0) + 1);
+    }
+  }
+}
+
+function getTaches(username, role) {
+  const taches = sheetToObjects(getSheet('Taches'));
+  if (role === 'admin') return taches;
+  return taches.filter(t => t.Assigne_A && username && (t.Assigne_A.toLowerCase() === username.toLowerCase() || t.Assigne_A === 'Tous'));
+}
+
+function ajouterTache(description, xp, argent, assigneA) {
+  getSheet('Taches').appendRow(['T_' + new Date().getTime(), description, xp, argent, assigneA, 'a faire']);
+  incrementState(assigneA); incrementState('Admin');
+  return { success: true };
+}
+
+function changerStatutTache(idTache, nouveauStatut) {
+  const sheet = getSheet('Taches');
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][0] === idTache) {
+      if (nouveauStatut === 'approuve') {
+        const assigneA = data[i][4];
+        attribuerArgent(assigneA, parseFloat(data[i][3]));
+        attribuerXpFinCombat(assigneA, parseInt(data[i][2]));
+        sheet.deleteRow(i + 1);
+      } else {
+        sheet.getRange(i + 1, 6).setValue(nouveauStatut);
+        incrementState('Admin'); incrementState(data[i][4]);
+      }
+      break;
+    }
+  }
+  return { success: true };
+}
+
+function attribuerArgent(username, argentGagne) {
+  const sheet = getSheet('Membres');
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][1] && username && (data[i][1].toString().toLowerCase() === username.toLowerCase() || (username === 'Tous' && data[i][2] !== 'admin'))) {
+      let current = parseFloat(data[i][5]) || 0;
+      sheet.getRange(i + 1, 6).setValue(current + argentGagne);
+    }
+  }
+  return { success: true };
+}
+
+function getCollection() { return sheetToObjects(getSheet('Collection')) || []; }
+
+function getEchanges(username) {
+  const echanges = sheetToObjects(getSheet('Echanges'));
+  return echanges.filter(e => e.Demandeur && e.Receveur && (e.Demandeur.toLowerCase() === username.toLowerCase() || e.Receveur.toLowerCase() === username.toLowerCase()));
+}
+
+function setPresenceCombat(username, status) {
+  const sheet = getSheet('Membres');
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][1] && data[i][1].toString().toLowerCase() === username.toLowerCase()) {
+      sheet.getRange(i + 1, 8).setValue(status.toUpperCase());
+      break;
+    }
+  }
+  incrementState(username); return { success: true };
+}
+
+function getMembresActifs(username) {
+  const data = getSheet('Membres').getDataRange().getValues();
+  const actifs = [];
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][1] && data[i][1] !== 'Admin' && data[i][1].toString().toLowerCase() !== username.toLowerCase() && data[i][7] && data[i][7].toString().toUpperCase() === 'OUI') {
+      actifs.push(data[i][1]);
+    }
+  }
+  return actifs;
+}

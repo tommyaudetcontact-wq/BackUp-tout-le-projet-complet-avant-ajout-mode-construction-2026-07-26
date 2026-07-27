@@ -1,0 +1,121 @@
+// ==========================================
+// MODULE BOUTIQUE, SOLDE & GESTION DES DECORATIONS
+// ==========================================
+
+// 1. RÉCUPÉRER L'ARGENT DE LA FEUILLE MEMBRES + LES ACHATS DÉBLOQUÉS
+function getArgentEtAchats(username, aptId) {
+  if (!username) return { success: false, error: "Username requis." };
+
+  var memSheet = getSheet('Membres');
+  var memData = memSheet.getDataRange().getValues();
+  var argent = 0;
+
+  for (var i = 1; i < memData.length; i++) {
+    if (memData[i][1] && memData[i][1].toString().toLowerCase() === username.toLowerCase()) {
+      argent = parseFloat(memData[i][5]) || 0; // Col F (index 5)
+      break;
+    }
+  }
+
+  var appSheet = getSheet('Appartements');
+  var achats = [];
+  if (appSheet) {
+    var appData = appSheet.getDataRange().getValues();
+    for (var j = 1; j < appData.length; j++) {
+      if (appData[j][0] && appData[j][0].toString().toLowerCase() === username.toLowerCase()) {
+        try { achats = JSON.parse(appData[j][7] || "[]"); } catch(e) { achats = []; }
+        break;
+      }
+    }
+  }
+
+  return { success: true, argent: argent, achats: achats };
+}
+
+// 2. ACHAT D'UN ITEM EN BOUTIQUE (DÉDUIT DU SOLDE MEMBRES ET SYNCHRONISE ACHATS)
+function acheterItemGlobal(username, itemName, prix) {
+  var cost = parseFloat(prix) || 0;
+  var memSheet = getSheet('Membres');
+  var memData = memSheet.getDataRange().getValues();
+  var userRow = -1;
+  var currentArgent = 0;
+
+  for (var i = 1; i < memData.length; i++) {
+    if (memData[i][1] && memData[i][1].toString().toLowerCase() === username.toLowerCase()) {
+      userRow = i + 1;
+      currentArgent = parseFloat(memData[i][5]) || 0;
+      break;
+    }
+  }
+
+  if (userRow === -1) return { success: false, error: "Joueur introuvable dans Membres." };
+  if (currentArgent < cost) return { success: false, error: "Fonds insuffisants !" };
+
+  var newArgent = Math.max(0, currentArgent - cost);
+  memSheet.getRange(userRow, 6).setValue(newArgent); // Met à jour Col F (Argent) dans Membres
+
+  var appSheet = getSheet('Appartements');
+  if (!appSheet) {
+    appSheet = getActiveSpreadsheet().insertSheet('Appartements');
+    appSheet.appendRow(['Nom', 'AptID', 'NomAppart', 'Meubles', 'Planchers', 'Murs', 'StructureTerrain', 'Achats', 'Derniere_MAJ']);
+  }
+
+  var appData = appSheet.getDataRange().getValues();
+  var listAchats = [];
+
+  for (var j = 1; j < appData.length; j++) {
+    if (appData[j][0] && appData[j][0].toString().toLowerCase() === username.toLowerCase()) {
+      try { listAchats = JSON.parse(appData[j][7] || "[]"); } catch(e) { listAchats = []; }
+      break;
+    }
+  }
+
+  if (!listAchats.includes(itemName)) listAchats.push(itemName);
+  var listAchatsJson = JSON.stringify(listAchats);
+
+  // Synchroniser sur tous les appartements du joueur
+  for (var k = 1; k < appData.length; k++) {
+    if (appData[k][0] && appData[k][0].toString().toLowerCase() === username.toLowerCase()) {
+      appSheet.getRange(k + 1, 8).setValue(listAchatsJson); // Col H (8) = Achats
+    }
+  }
+
+  return { success: true, argent: newArgent, achats: listAchats };
+}
+
+// 3. SAUVEGARDE DES MEUBLES, PLANCHERS ET MURS
+function sauvegarderAppartementMulti(params) {
+  var sheet = getSheet('Appartements');
+  if (!sheet) {
+    sheet = getActiveSpreadsheet().insertSheet('Appartements');
+    sheet.appendRow(['Nom', 'AptID', 'NomAppart', 'Meubles', 'Planchers', 'Murs', 'StructureTerrain', 'Achats', 'Derniere_MAJ']);
+  }
+
+  var data = sheet.getDataRange().getValues();
+  var username = params.username;
+  var aptId = params.aptId || "apt_1";
+  var targetRow = -1;
+
+  for (var i = 1; i < data.length; i++) {
+    if (data[i][0] && data[i][0].toString().toLowerCase() === username.toLowerCase() &&
+        (data[i][1] || "apt_1").toString() === aptId.toString()) {
+      targetRow = i + 1;
+      break;
+    }
+  }
+
+  var meublesStr = typeof params.meubles === 'object' ? JSON.stringify(params.meubles) : (params.meubles || "[]");
+  var planchersStr = typeof params.planchers === 'object' ? JSON.stringify(params.planchers) : (params.planchers || "{}");
+  var mursStr = typeof params.murs === 'object' ? JSON.stringify(params.murs) : (params.murs || "{}");
+  var now = new Date();
+
+  if (targetRow !== -1) {
+    sheet.getRange(targetRow, 4).setValue(meublesStr);   // Col D (4)
+    sheet.getRange(targetRow, 5).setValue(planchersStr); // Col E (5)
+    sheet.getRange(targetRow, 6).setValue(mursStr);      // Col F (6)
+    sheet.getRange(targetRow, 9).setValue(now);          // Col I (9)
+  } else {
+    sheet.appendRow([username, aptId, "Appartement " + aptId.replace('apt_',''), meublesStr, planchersStr, mursStr, "null", "[]", now]);
+  }
+  return { success: true };
+}

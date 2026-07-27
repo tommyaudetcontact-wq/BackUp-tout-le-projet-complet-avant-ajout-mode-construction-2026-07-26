@@ -1,0 +1,201 @@
+// ==========================================
+// GESTION POST & APPARTEMENTS (ROUTAGE & LOGIQUE)
+// ==========================================
+
+function doPost(e) {
+  let result = {};
+  try {
+    let params = {};
+    if (e && e.postData && e.postData.contents) {
+      params = JSON.parse(e.postData.contents);
+    } else if (e && e.parameter) {
+      params = e.parameter;
+    }
+
+    const action = params.action;
+
+    if (action === 'sauvegarderAppartement') {
+      let meublesStr = typeof params.meubles === 'object' ? JSON.stringify(params.meubles) : (params.meubles || "[]");
+      let planchersStr = typeof params.planchers === 'object' ? JSON.stringify(params.planchers) : (params.planchers || "{}");
+      let mursStr = typeof params.murs === 'object' ? JSON.stringify(params.murs) : (params.murs || "{}");
+      let fenetresStr = typeof params.fenetres === 'object' ? JSON.stringify(params.fenetres) : (params.fenetres || "[]");
+      
+      result = sauvegarderAppartement(params.username, meublesStr, planchersStr, mursStr, fenetresStr);
+    } else if (action === 'acheterItem') {
+      result = acheterItem(params.username, params.itemName, params.prix);
+    } else {
+      result = { success: false, error: "Action POST non reconnue : " + action };
+    }
+  } catch(err) {
+    result = { success: false, error: err.toString() };
+  }
+
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ==========================================
+// SAUVEGARDE ET CHARGEMENT DE L'APPARTEMENT
+// ==========================================
+
+function sauvegarderAppartement(username, meublesJson, planchersJson, mursJson, fenetresJson) {
+  if (!username) return { success: false, error: "Nom d'utilisateur requis." };
+  
+  var sheet = getSheet('Appartements');
+  if (!sheet) {
+    sheet = getActiveSpreadsheet().insertSheet('Appartements');
+    sheet.appendRow(['Nom', 'Meubles', 'Planchers', 'Murs', 'Fenetres', 'Achats', 'Derniere_MAJ']);
+  }
+  
+  var data = sheet.getDataRange().getValues();
+  var userRow = -1;
+  
+  for (var i = 1; i < data.length; i++) {
+    if (data[i][0] && data[i][0].toString().toLowerCase() === username.toLowerCase()) {
+      userRow = i + 1;
+      break;
+    }
+  }
+  
+  var dateMAJ = new Date();
+  
+  if (userRow !== -1) {
+    if (meublesJson !== undefined) sheet.getRange(userRow, 2).setValue(meublesJson);   // Col B : Meubles
+    if (planchersJson !== undefined) sheet.getRange(userRow, 3).setValue(planchersJson); // Col C : Planchers
+    if (mursJson !== undefined) sheet.getRange(userRow, 4).setValue(mursJson);         // Col D : Murs
+    if (fenetresJson !== undefined) sheet.getRange(userRow, 5).setValue(fenetresJson);   // Col E : Fenetres
+    sheet.getRange(userRow, 7).setValue(dateMAJ);                                      // Col G : Derniere_MAJ
+  } else {
+    sheet.appendRow([username, meublesJson || "[]", planchersJson || "{}", mursJson || "{}", fenetresJson || "[]", "[]", dateMAJ]);
+  }
+  
+  if (typeof incrementState === 'function') incrementState(username);
+  return { success: true };
+}
+
+function chargerAppartement(username) {
+  if (!username) return { success: false, error: "Nom d'utilisateur requis." };
+  
+  var sheet = getSheet('Appartements');
+  if (!sheet) return { success: true, meubles: [], planchers: {}, murs: {}, fenetres: [], achats: [] };
+  
+  var data = sheet.getDataRange().getValues();
+  
+  for (var i = 1; i < data.length; i++) {
+    if (data[i][0] && data[i][0].toString().toLowerCase() === username.toLowerCase()) {
+      var meublesRaw = data[i][1] ? data[i][1].toString() : "[]";
+      var planchersRaw = data[i][2] ? data[i][2].toString() : "{}";
+      var mursRaw = data[i][3] ? data[i][3].toString() : "{}";
+      var fenetresRaw = data[i][4] ? data[i][4].toString() : "[]";
+      var achatsRaw = data[i][5] ? data[i][5].toString() : "[]"; // Col F (Index 5) : Achats
+      
+      try {
+        return {
+          success: true,
+          meubles: JSON.parse(meublesRaw),
+          planchers: JSON.parse(planchersRaw),
+          murs: JSON.parse(mursRaw),
+          fenetres: JSON.parse(fenetresRaw),
+          achats: JSON.parse(achatsRaw)
+        };
+      } catch(e) {
+        return { success: false, error: "Erreur lecture JSON: " + e.toString() };
+      }
+    }
+  }
+  
+  return { success: true, meubles: [], planchers: {}, murs: {}, fenetres: [], achats: [] };
+}
+
+// ==========================================
+// BOUTIQUE & GESTION DE L'ARGENT
+// ==========================================
+
+function getArgentEtAchats(username) {
+  if (!username) return { success: false, error: "Nom d'utilisateur requis." };
+
+  var memSheet = getSheet('Membres');
+  var memData = memSheet.getDataRange().getValues();
+  var argent = 0;
+  for (var i = 1; i < memData.length; i++) {
+    if (memData[i][1] && memData[i][1].toString().toLowerCase() === username.toLowerCase()) {
+      argent = parseFloat(memData[i][5]) || 0; // Colonne 6 (Argent)
+      break;
+    }
+  }
+
+  var appSheet = getSheet('Appartements');
+  var achats = [];
+  if (appSheet) {
+    var appData = appSheet.getDataRange().getValues();
+    for (var j = 1; j < appData.length; j++) {
+      if (appData[j][0] && appData[j][0].toString().toLowerCase() === username.toLowerCase()) {
+        var achatsRaw = appData[j][5] ? appData[j][5].toString() : "[]"; // Col F (Index 5)
+        try { achats = JSON.parse(achatsRaw); } catch(e) { achats = []; }
+        break;
+      }
+    }
+  }
+
+  return { success: true, argent: argent, achats: achats };
+}
+
+function acheterItem(username, itemName, prix) {
+  if (!username || !itemName) return { success: false, error: "Données manquantes." };
+  var cost = parseFloat(prix) || 0;
+
+  var memSheet = getSheet('Membres');
+  var memData = memSheet.getDataRange().getValues();
+  var userRow = -1;
+  var currentArgent = 0;
+
+  for (var i = 1; i < memData.length; i++) {
+    if (memData[i][1] && memData[i][1].toString().toLowerCase() === username.toLowerCase()) {
+      userRow = i + 1;
+      currentArgent = parseFloat(memData[i][5]) || 0;
+      break;
+    }
+  }
+
+  if (userRow === -1) return { success: false, error: "Joueur introuvable." };
+  if (currentArgent < cost) return { success: false, error: "Fonds insuffisants !" };
+
+  // 1. Soustraire le prix de la colonne Argent dans 'Membres'
+  var newArgent = Math.max(0, currentArgent - cost);
+  memSheet.getRange(userRow, 6).setValue(newArgent);
+
+  // 2. Enregistrer l'article dans la colonne Achats de 'Appartements'
+  var appSheet = getSheet('Appartements');
+  if (!appSheet) {
+    appSheet = getActiveSpreadsheet().insertSheet('Appartements');
+    appSheet.appendRow(['Nom', 'Meubles', 'Planchers', 'Murs', 'Fenetres', 'Achats', 'Derniere_MAJ']);
+  }
+
+  var appData = appSheet.getDataRange().getValues();
+  var appRow = -1;
+  var listAchats = [];
+
+  for (var j = 1; j < appData.length; j++) {
+    if (appData[j][0] && appData[j][0].toString().toLowerCase() === username.toLowerCase()) {
+      appRow = j + 1;
+      var raw = appData[j][5] ? appData[j][5].toString() : "[]";
+      try { listAchats = JSON.parse(raw); } catch(e) { listAchats = []; }
+      break;
+    }
+  }
+
+  if (!listAchats.includes(itemName)) {
+    listAchats.push(itemName);
+  }
+
+  var listAchatsJson = JSON.stringify(listAchats);
+
+  if (appRow !== -1) {
+    appSheet.getRange(appRow, 6).setValue(listAchatsJson); // Col F : Achats
+    appSheet.getRange(appRow, 7).setValue(new Date());     // Col G : Derniere_MAJ
+  } else {
+    appSheet.appendRow([username, "[]", "{}", "{}", "[]", listAchatsJson, new Date()]);
+  }
+
+  if (typeof incrementState === 'function') incrementState(username);
+  return { success: true, argent: newArgent, achats: listAchats };
+}

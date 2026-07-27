@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brawl Tasks - Pokémon TCG Edition</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    
+    <style>
+        :root {
+            --brawl-yellow: #FFF200;
+            --brawl-purple: #4E148C;
+            --brawl-blue: #00A6FF;
+            --brawl-orange: #FF5500;
+            --brawl-green: #10D010;
+            --brawl-pink: #FF007F;
+        }
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: radial-gradient(circle, #2c0b5e 0%, #120326 100%);
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .brawl-font {
+            font-family: 'Luckiest Guy', cursive;
+            letter-spacing: 2px;
+            -webkit-text-stroke: 2px #000;
+            text-shadow: 4px 4px 0px #000;
+        }
+        .login-container {
+            max-width: 450px;
+            margin: 10vh auto;
+            background: rgba(0, 0, 0, 0.5);
+            border: 6px solid #000;
+            border-radius: 25px;
+            box-shadow: 0px 15px 0px rgba(0,0,0,0.3);
+        }
+        .brawl-btn {
+            font-family: 'Luckiest Guy', cursive;
+            font-size: 1.4rem;
+            color: white !important;
+            text-shadow: 2px 2px 0px #000;
+            -webkit-text-stroke: 1px #000;
+            border: 4px solid #000;
+            border-radius: 15px;
+            box-shadow: 0px 6px 0px #000;
+            transition: all 0.1s ease;
+        }
+        .brawl-btn:active { transform: translateY(6px); box-shadow: 0px 0px 0px #000; }
+        .btn-yellow { background-color: var(--brawl-yellow); color: #000 !important; text-shadow: none; -webkit-text-stroke: 0px; }
+        .btn-blue { background-color: var(--brawl-blue); color: #fff !important; }
+        .btn-orange { background-color: var(--brawl-orange); }
+        .btn-green { background-color: var(--brawl-green); }
+        .btn-pink { background-color: var(--brawl-pink); }
+
+        .brawl-card {
+            background: #2b1055;
+            border: 4px solid #000;
+            border-radius: 20px;
+            box-shadow: 0px 8px 0px #000;
+            margin-bottom: 25px;
+        }
+        .section-title {
+            font-size: 2rem;
+            margin-bottom: 15px;
+            -webkit-text-stroke: 1.5px #000;
+        }
+        .brawl-progress-container {
+            background: #111; border: 4px solid #000; border-radius: 20px; padding: 4px; height: 38px; position: relative;
+        }
+        .brawl-progress-bar {
+            background: linear-gradient(to bottom, #00ffcc, #00a6ff);
+            height: 100%; border-radius: 12px; width: 0%; transition: width 0.5s ease-in-out;
+        }
+        .brawl-progress-text {
+            position: absolute; width: 100%; text-align: center; top: 4px; left: 0;
+            font-family: 'Luckiest Guy', cursive; font-size: 1.2rem;
+            text-shadow: 2px 2px 0px #000; -webkit-text-stroke: 1px #000;
+        }
+        .pokemon-card-wrapper {
+            background: #111;
+            padding: 6px; border: 4px solid #000; border-radius: 16px; box-shadow: 0 6px 0 #000;
+            transition: transform 0.2s; display: inline-block; width: 100%; cursor: pointer;
+        }
+        .pokemon-card-wrapper:hover { transform: scale(1.05) rotate(1deg); }
+        .pokemon-card-wrapper.selected {
+            border-color: var(--brawl-yellow) !important;
+            box-shadow: 0px 0px 20px var(--brawl-yellow) !important;
+            transform: scale(1.03) translateY(-4px);
+        }
+        .pokemon-card-img { width: 100%; height: auto; border-radius: 10px; display: block; }
+        
+        .pokemon-card-wrapper.glow-moyen {
+            border-color: var(--brawl-yellow) !important;
+            box-shadow: 0 0 20px var(--brawl-yellow), 0 6px 0 #000 !important;
+        }
+        .pokemon-card-wrapper.glow-mauvais {
+            border-color: var(--brawl-pink) !important;
+            box-shadow: 0 0 20px var(--brawl-pink), 0 6px 0 #000 !important;
+            animation: pulseMauvaisAlerte 1.5s infinite alternate;
+        }
+        @keyframes pulseMauvaisAlerte {
+            0% { box-shadow: 0 0 8px var(--brawl-pink), 0 6px 0 #000 !important; }
+            100% { box-shadow: 0 0 25px var(--brawl-pink), 0 6px 0 #000 !important; }
+        }
+
+        .card-xp-mini-container { background: #111; border: 2px solid #000; border-radius: 6px; height: 10px; overflow: hidden; width: 80%; margin: 4px auto 0 auto; }
+        .card-xp-mini-bar { background: #00ffcc; height: 100%; }
+
+        .pokemon-modal .modal-content {
+            background: radial-gradient(circle, #8a2be2 0%, #1a0536 100%);
+            border: 8px solid var(--brawl-yellow); border-radius: 30px;
+            box-shadow: 0px 0px 60px rgba(255, 242, 0, 0.8);
+        }
+        .pokemon-glow { position: relative; animation: pulseGlow 1.5s infinite alternate; }
+        @keyframes pulseGlow {
+            0% { filter: drop-shadow(0 0 15px rgba(255,242,0,0.5)); }
+            100% { filter: drop-shadow(0 0 45px rgba(255,242,0,1)); }
+        }
+        .pokemon-img-modal { max-width: 240px; border-radius: 14px; animation: cardSpawn 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes cardSpawn { 0% { transform: scale(0.1) rotate(-45deg); opacity: 0; } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
+        
+        .brawl-badge {
+            background: #000; padding: 4px 10px; border-radius: 10px; display: inline-block; border: 2px solid #fff; font-family: 'Luckiest Guy', cursive;
+            color: #fff !important;
+        }
+        .badge-xp { background-color: var(--brawl-blue); }
+        .badge-money { background-color: var(--brawl-green); }
+        
+        .trade-zone {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 20px;
+            border: 3px dashed rgba(255, 255, 255, 0.2);
+            max-height: 350px;
+            overflow-y: auto;
+            padding: 15px;
+        }
+        .text-white-forced { color: #ffffff !important; }
+    </style>
+</head>
+<body>
+
+    <div id="loginPage" class="container">
+        <div class="login-container p-5 text-center animate__animated animate__zoomIn">
+            <h1 class="brawl-font text-warning mb-2" style="font-size: 3.5rem;">BRAWL TASKS</h1>
+            <h3 class="brawl-font text-light mb-5" style="font-size: 1.4rem;">Édition Vraies Cartes</h3>
+            <div class="mb-3 text-start">
+                <label class="form-label fw-bold">Qui es-tu ?</label>
+                <select id="usernameSelect" class="form-select form-select-lg bg-dark text-white border-secondary">
+                    <option value="">Chargement des membres...</option>
+                </select>
+            </div>
+            <div class="mb-4 text-start d-none" id="passwordGroup">
+                <label class="form-label fw-bold">Mot de passe secret (Parents)</label>
+                <input type="password" id="password" class="form-control form-control-lg bg-dark text-white border-secondary" placeholder="1234">
+            </div>
+            <button onclick="handleLogin()" class="btn brawl-btn btn-yellow w-100 py-3 mt-2">C'EST PARTI !</button>
+            <div id="loginError" class="text-danger mt-3 fw-bold"></div>
+        </div>
+    </div>
+
+    <div id="appPage" class="container py-4 d-none">
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center mb-3 gap-2">
+            <div class="d-flex flex-column flex-sm-row gap-2 w-100 w-md-auto">
+                <a href="https://tommyaudetcontact-wq.github.io/zone-de-combat-hors-ligne/" class="btn brawl-btn btn-pink px-4 py-2 w-100 w-sm-auto animate__animated animate__fadeInDown">
+                    Combat Solo
+                </a>
+                <a href="https://tommyaudetcontact-wq.github.io/cartessoins/" class="btn brawl-btn btn-pink px-4 py-2 w-100 w-sm-auto animate__animated animate__fadeInDown">
+                    🧼 Centre de Soin
+                </a>
+                <a href="https://tommyaudetcontact-wq.github.io/appartement/" class="btn brawl-btn btn-yellow px-4 py-2 w-100 w-sm-auto animate__animated animate__fadeInDown">
+                    🏠 Mon Appartement
+                </a>
+            </div>
+            <button onclick="handleLogout()" class="btn brawl-btn btn-pink px-3 py-2 w-100 w-md-auto animate__animated animate__fadeInDown">
+                🚪 Déconnexion
+            </button>
+        </div>
+<style>
+@media (max-width: 768px) {
+    .brawl-btn {
+        width: 100% !important;
+        margin-bottom: 4px;
+        font-size: 1.1rem !important;
+        padding: 10px !important;
+        box-sizing: border-box !important;
+    }
+}
+</style>
+
+        <div class="brawl-card p-4 animate__animated animate__fadeInDown">
+            <div class="row align-items-center">
+                <div class="col-md-4 text-center text-md-start">
+                    <h2 class="brawl-font text-warning mb-1" id="displayUsername">JOUEUR</h2>
+                    <span class="badge bg-danger brawl-font fs-5 me-2" id="displayLevel">NIVEAU 1</span>
+                    <span class="badge bg-success brawl-font fs-5" id="displayMoney">0.00 $</span>
+                </div>
+
+                <div class="col-md-8 mt-3 mt-md-0" id="xpBlockSection">
+                    <label class="brawl-font text-white-forced mb-1" style="-webkit-text-stroke: 1px #000;">NIVEAU XP PROCHAIN BOOSTER</label>
+                    <div class="brawl-progress-container">
+                        <div id="xpBar" class="brawl-progress-bar"></div>
+                        <div id="xpText" class="brawl-progress-text">0 / 100 XP</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-5" id="sectionTaches">
+            <h2 class="brawl-font text-danger section-title">📋 MISSIONS À FAIRE</h2>
+            <div id="tachesList" class="row g-3"></div>
+        </div>
+
+        <div class="mb-5" id="sectionCollection">
+            <h2 class="brawl-font text-warning section-title">🌟 MA COLLECTION DE CARTES</h2>
+            <div id="pokemonGrid" class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 g-3"></div>
+        </div>
+
+        <div class="mb-5" id="sectionEchanges">
+            <h2 class="brawl-font text-white-forced section-title" style="background-color: var(--brawl-blue); display: inline-block; padding: 5px 15px; border-radius: 12px; border: 3px solid #000; box-shadow: 0 4px 0 #000;">🔥 ARÈNE D'ÉCHANGES EN DIRECT</h2>
+            <div class="brawl-card p-4 mt-3">
+                <div class="row g-3 align-items-center bg-dark/40 p-3 rounded-4 border border-secondary mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold text-white-forced">1. Choisis le partenaire de transaction :</label>
+                        <select id="tradeTargetSelect" class="form-select bg-dark text-white border-secondary" onchange="loadPartnerCollectionForTrade()"></select>
+                    </div>
+                    <div class="col-md-6 text-end">
+                        <button onclick="proposerEchange()" class="btn brawl-btn btn-blue w-100 text-white-forced">🚀 ENVOYER L'OFFRE !</button>
+                    </div>
+                </div>
+
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <h4 class="brawl-font text-center text-success mb-2">MES CARTES (À OFFRIR)</h4>
+                        <div id="myTradeZone" class="row row-cols-2 row-cols-lg-3 g-2 trade-zone"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <h4 class="brawl-font text-center text-danger mb-2">SES CARTES (À RECEVOIR)</h4>
+                        <div id="partnerTradeZone" class="row row-cols-2 row-cols-lg-3 g-2 trade-zone">
+                            <div class="col-12 text-center text-muted py-5">Sélectionne un ami pour scanner ses cartes.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-5 d-none" id="adminTab">
+            <h2 class="brawl-font text-white-forced section-title" style="background-color: var(--brawl-purple); display: inline-block; padding: 5px 15px; border-radius: 12px; border: 3px solid #000; box-shadow: 0 4px 0 #000;">🔮 PARENTS (ADMINISTRATEUR)</h2>
+            <div class="row g-4 mt-1">
+                <div class="col-md-6">
+                    <div class="brawl-card p-4">
+                        <h3 class="brawl-font text-warning mb-3">Donner une Mission</h3>
+                        <div class="mb-3"><label class="form-label">Quoi faire ?</label><input type="text" id="taskDesc" class="form-control bg-dark text-white border-secondary"></div>
+                        <div class="row mb-3">
+                            <div class="col"><label class="form-label">XP</label><input type="number" id="taskXp" class="form-control bg-dark text-white border-secondary" value="30"></div>
+                            <div class="col"><label class="form-label">Argent ($)</label><input type="number" step="0.05" id="taskMoney" class="form-control bg-dark text-white border-secondary" value="0.50"></div>
+                        </div>
+                        <div class="mb-4"><label class="form-label">Pour qui ?</label><select id="taskAssignSelect" class="form-select bg-dark text-white border-secondary"></select></div>
+                        <button onclick="creerNouvelleTache()" class="btn brawl-btn btn-orange w-100">Lancer la tâche !</button>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="brawl-card p-4 mb-4">
+                        <h3 class="brawl-font text-warning mb-3">Créer un Nouveau Joueur</h3>
+                        <div class="mb-4"><label class="form-label">Nom de l'enfant</label><input type="text" id="newMemberName" class="form-control bg-dark text-white border-secondary"></div>
+                        <button onclick="creerMembreAdmin()" class="btn brawl-btn btn-green w-100">Ajouter l'enfant !</button>
+                    </div>
+                    
+                    <div class="brawl-card p-4">
+                        <h3 class="brawl-font text-danger mb-3" style="-webkit-text-stroke:1px #000;">Gestion des Joueurs</h3>
+                        <div id="adminMembresList" class="d-flex flex-column gap-3"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade pokemon-modal" id="rewardModal" data-bs-backdrop="static" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content p-4 text-center animate__animated animate__jackInTheBox">
+                <h1 class="brawl-font text-warning animate__animated animate__pulse animate__infinite" style="font-size: 3.5rem;">LEVEL UP !</h1>
+                <p class="fs-4 text-info fw-bold" id="rewardModalText">Nouvelle carte débloquée !</p>
+                <div class="pokemon-glow my-4">
+                    <img id="rewardCardImg" src="" class="pokemon-img-modal" style="border-radius: 14px; max-width: 240px; box-shadow: 0 0 30px rgba(255, 255, 255, 0.4);">
+                    <h2 class="brawl-font text-white mt-3" id="rewardCardName">CARTE OBTENUE</h2>
+                </div>
+                <button id="rewardNextBtn" onclick="nextRewardCard()" class="btn brawl-btn btn-yellow px-5 py-3 fs-4">SUIVANT !</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="tradeDecisionModal" data-bs-backdrop="static" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content bg-dark border-warning p-4 text-center text-white" style="border-radius:25px; border: 4px solid var(--brawl-yellow);">
+                <h2 class="brawl-font text-warning mb-2 animate__animated animate__pulse animate__infinite" style="font-size:2.2rem;">DEMANDE D'ÉCHANGE EN DIRECT !</h2>
+                <p id="tradeDecisionText" class="fs-5 mb-4 text-light"></p>
+                
+                <div class="row g-4 justify-content-center align-items-center mb-4">
+                    <div class="col-5 text-center">
+                        <h5 class="brawl-font text-danger mb-2" style="font-size:1.1rem;">Ma Carte :</h5>
+                        <div class="pokemon-card-wrapper p-2" style="cursor:default; max-width:180px; margin:0 auto;">
+                            <img id="decisionMyCardImg" src="" class="w-100 rounded-3">
+                        </div>
+                    </div>
+                    <div class="col-2 text-center px-0">
+                        <span class="brawl-font text-warning fs-1 d-block animate__animated animate__rubberBand">VS</span>
+                    </div>
+                    <div class="col-5 text-center">
+                        <h5 class="brawl-font text-success mb-2" style="font-size:1.1rem;">Sa Carte :</h5>
+                        <div class="pokemon-card-wrapper p-2" style="cursor:default; max-width:180px; margin:0 auto;">
+                            <img id="decisionPartnerCardImg" src="" class="w-100 rounded-3">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-4 justify-content-center mt-2">
+                    <button id="btnAcceptTrade" class="btn brawl-btn btn-green px-5 py-2 fs-5">ACCEPTER ✅</button>
+                    <button id="btnRefuseTrade" class="btn brawl-btn btn-pink px-5 py-2 fs-5">REFUSER ❌</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_URL = "https://script.google.com/macros/s/AKfycbw7GPlKb5au9RwFj-vPrj8-OjId3jbYposI-zkkCkjJDcL2qRypAhhC1wkdjxJZ9vmxHA/exec";
+
+        let currentUser = null, userRole = null, currentLocalState = -1, idMembreSession = null;
+        let pendingCards = [], checkedTrades = [], lastLevel = -1, myLocalOwnedIds = [];
+        let selectedMyCardId = null, selectedPartnerCardId = null, rawBoosterCardsGlobal = [];
+        let rewardModalInstance = null, fullMembresListGlobal = [];
+        let isDrawingProcessActive = false; 
+
+        window.addEventListener('DOMContentLoaded', () => {
+            fetchMembresPourListes();
+            checkAutoLogin();
+        });
+
+        function checkAutoLogin() {
+            const savedUser = localStorage.getItem('brawlUser');
+            const savedRole = localStorage.getItem('brawlRole');
+            if (savedUser) {
+                currentUser = savedUser;
+                userRole = savedRole || 'joueur';
+                initaliserSessionInterface();
+            }
+        }
+
+        function handleLogout() {
+            localStorage.removeItem('brawlUser');
+            localStorage.removeItem('brawlRole');
+            location.reload();
+        }
+
+        function fetchMembresPourListes() {
+            fetch(`${API_URL}?action=getMembres`)
+                .then(res => res.json())
+                .then(membres => {
+                    fullMembresListGlobal = Array.isArray(membres) ? membres.filter(m => m) : [];
+                    buildDropdowns(fullMembresListGlobal);
+                    renderAdminMembresList();
+                }).catch(() => buildDropdowns([]));
+        }
+
+        function buildDropdowns(membres) {
+            const loginSelect = document.getElementById('usernameSelect');
+            const assignSelect = document.getElementById('taskAssignSelect');
+            const targetTradeSelect = document.getElementById('tradeTargetSelect');
+            
+            loginSelect.innerHTML = '<option value="">-- Choisis ton nom --</option>';
+            assignSelect.innerHTML = '<option value="Tous">Tout le monde</option>';
+            targetTradeSelect.innerHTML = '<option value="">-- Choisis ton ami --</option>';
+            
+            membres.forEach(m => {
+                let name = m.Nom || m;
+                if (name !== 'Admin') {
+                    loginSelect.innerHTML += `<option value="${name}">${name}</option>`;
+                    assignSelect.innerHTML += `<option value="${name}">${name}</option>`;
+                    targetTradeSelect.innerHTML += `<option value="${name}">${name}</option>`;
+                }
+            });
+            loginSelect.innerHTML += `<option value="Admin">Admin</option>`;
+        }
+
+        function renderAdminMembresList() {
+            const list = document.getElementById('adminMembresList');
+            if(!list) return;
+            list.innerHTML = "";
+            
+            fetch(`${API_URL}?action=getMembres`)
+                .then(res => res.json())
+                .then(membres => {
+                    membres.forEach(m => {
+                        let name = m.Nom || m;
+                        if(name !== 'Admin') {
+                            let pref = (m.Type_Recompense || "pokemon").toLowerCase().trim();
+                            
+                            list.innerHTML += `
+                                <div class="list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center bg-dark border-secondary p-3 text-white rounded-3">
+                                    <div class="mb-2 mb-sm-0">
+                                        <span class="fw-bold fs-5 d-block">${name}</span>
+                                        <div class="mt-1 d-flex align-items-center gap-1">
+                                            <span class="small text-muted">Récompenses :</span>
+                                            <select onchange="changerPreferenceRecompense('${name}', this.value)" class="form-select form-select-sm bg-black text-white border-secondary w-auto d-inline-block">
+                                                <option value="pokemon" ${pref === 'pokemon' ? 'selected' : ''}>Pokémon uniquement</option>
+                                                <option value="lorcana" ${pref === 'lorcana' ? 'selected' : ''}>Lorcana uniquement</option>
+                                                <option value="les_deux" ${pref === 'les_deux' ? 'selected' : ''}>Les deux (Aléatoire)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <button onclick="supprimerMembreAdmin('${name}')" class="btn btn-sm btn-danger px-3 py-1 fw-bold align-self-end align-self-sm-center" style="border:2px solid #000; border-radius:8px;">Supprimer ❌</button>
+                                </div>`;
+                        }
+                    });
+                });
+        }
+
+        function changerPreferenceRecompense(user, preference) {
+            fetch(`${API_URL}?action=setPreferenceRecompense&username=${encodeURIComponent(user)}&preference=${preference}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        console.log(`Préférence de ${user} changée vers ${preference}`);
+                    }
+                });
+        }
+
+        document.getElementById('usernameSelect').addEventListener('change', function(e) {
+            document.getElementById('passwordGroup').classList.toggle('d-none', e.target.value !== 'Admin');
+        });
+
+        function handleLogin() {
+            const user = document.getElementById('usernameSelect').value;
+            const pass = document.getElementById('password').value;
+            if (!user) return;
+
+            fetch(`${API_URL}?action=login&username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}`)
+                .then(res => res.json())
+                .then(response => {
+                    if (response.success) {
+                        currentUser = response.user;
+                        userRole = response.role;
+                        
+                        localStorage.setItem('brawlUser', currentUser);
+                        localStorage.setItem('brawlRole', userRole);
+
+                        initaliserSessionInterface();
+                    } else {
+                        document.getElementById('loginError').innerText = response.message;
+                    }
+                });
+        }
+
+        function initaliserSessionInterface() {
+            document.getElementById('loginPage').classList.add('d-none');
+            document.getElementById('appPage').classList.remove('d-none');
+            document.getElementById('displayUsername').innerText = currentUser.toUpperCase();
+            
+            if (userRole === 'admin') {
+                document.getElementById('adminTab').classList.remove('d-none');
+                document.getElementById('sectionCollection').classList.add('d-none');
+                document.getElementById('sectionEchanges').classList.add('d-none');
+                document.getElementById('xpBlockSection').classList.add('d-none');
+            } else {
+                document.getElementById('adminTab').classList.add('d-none');
+                document.getElementById('sectionCollection').classList.remove('d-none');
+                document.getElementById('sectionEchanges').classList.remove('d-none');
+                document.getElementById('xpBlockSection').classList.remove('d-none');
+            }
+
+            rewardModalInstance = new bootstrap.Modal(document.getElementById('rewardModal'));
+            setInterval(checkRealtimeUpdate, 4000);
+            checkRealtimeUpdate();
+        }
+
+        function checkRealtimeUpdate() {
+            if (!currentUser) return;
+            fetch(`${API_URL}?action=getState&username=${encodeURIComponent(currentUser)}`)
+                .then(res => res.json())
+                .then(async (state) => {
+                    if (state && state.stateUpdate !== currentLocalState) {
+                        currentLocalState = state.stateUpdate;
+                        idMembreSession = state.idMembre;
+
+                        if (userRole === 'joueur') {
+                            let key = 'lastKnownLevel_' + currentUser;
+                            let storedLevel = localStorage.getItem(key);
+                            
+                            if (storedLevel !== null) {
+                                let oldLevel = parseInt(storedLevel);
+                                if (state.niveau > oldLevel && !isDrawingProcessActive) {
+                                    localStorage.setItem(key, state.niveau);
+                                    await afficherCarteRecompenseTache();
+                                } else if (state.niveau < oldLevel) {
+                                    localStorage.setItem(key, state.niveau);
+                                }
+                            } else {
+                                localStorage.setItem(key, state.niveau);
+                            }
+                        }
+
+                        document.getElementById('displayLevel').innerText = "NIVEAU " + state.niveau;
+                        document.getElementById('displayMoney').innerText = parseFloat(state.argent).toFixed(2) + " $";
+                        document.getElementById('xpBar').style.width = Math.min(100, state.xp) + "%";
+                        document.getElementById('xpText').innerText = state.xp + " / 100 XP";
+                        
+                        chargerEtAfficherTaches();
+                        fetchCollectionEtEchanges();
+                    }
+                });
+        }
+
+        function chargerEtAfficherTaches() {
+            fetch(`${API_URL}?action=getTaches&username=${encodeURIComponent(currentUser)}&role=${userRole}`)
+                .then(res => res.json())
+                .then(renderTaches);
+        }
+
+        async function afficherCarteRecompenseTache() {
+            isDrawingProcessActive = true;
+            try {
+                const res = await fetch(`${API_URL}?action=getCollection&username=${encodeURIComponent(currentUser)}`);
+                const toutesLesCartes = await res.json();
+                const mesCartes = toutesLesCartes.filter(row => {
+                    let fUser = row.Nom_Joueur || row.Nom || row.nom || row.Joueur || row.joueur || "";
+                    return fUser.toString().toLowerCase() === currentUser.toLowerCase();
+                });
+                
+                if (mesCartes.length > 0) {
+                    let derniereCarte = mesCartes[mesCartes.length - 1];
+                    let cardName = derniereCarte.Nom_Pokemon || "Nouvelle Carte";
+                    let cardImg = derniereCarte.Image_URL || ("https://images.pokemontcg.io/swsh8/" + (derniereCarte.Pokemon_API_ID || "").replace("swsh8-", "") + "_hires.png");
+                    
+                    pendingCards.push({ Nom_Pokemon: cardName, Image_URL: cardImg });
+                    showNextRewardCard();
+                }
+            } catch (error) {
+                console.error("Erreur lors de l'affichage de la récompense de tâche :", error);
+            }
+            isDrawingProcessActive = false;
+        }
+
+        function renderTaches(taches) {
+            const container = document.getElementById('tachesList');
+            container.innerHTML = "";
+            taches.forEach(t => {
+                if (userRole === 'admin' && t.Statut === 'approuve') return; 
+
+                let badgeColor = t.Statut === 'a faire' ? 'bg-danger' : (t.Statut === 'termine' ? 'bg-warning text-dark' : 'bg-success');
+                let actionBtn = "";
+                if (t.Statut === 'a faire' && userRole === 'joueur') actionBtn = `<button onclick="actionTache('${t.ID_Tache}', 'termine')" class="btn brawl-btn btn-green w-100 mt-2">C'EST FAIT !</button>`;
+                else if (t.Statut === 'termine') actionBtn = userRole === 'admin' ? `<button onclick="actionTache('${t.ID_Tache}', 'approuve')" class="btn brawl-btn btn-yellow w-100 mt-2">APPROUVER ✅</button>` : `<p class="text-warning mt-2 mb-0 fw-bold text-center">En attente...</p>`;
+
+                container.innerHTML += `<div class="col-md-6 col-lg-4 animate__animated animate__fadeInUp"><div class="brawl-card p-3"><div class="d-flex justify-content-between align-items-start mb-2"><span class="badge ${badgeColor} brawl-font">${t.Statut.toUpperCase()}</span><div><span class="badge badge-xp brawl-badge me-1 text-white-forced">+${t.Recompense_XP} XP</span><span class="badge badge-money brawl-badge">+${parseFloat(t.Recompense_Argent).toFixed(2)}$</span></div></div><h4 class="fw-bold my-3 text-light">${t.Description}</h4><small class="text-muted d-block mb-1">Pour : <strong>${t.Assigne_A}</strong></small>${actionBtn}</div></div>`;
+            });
+            
+            if (container.innerHTML === "") {
+                container.innerHTML = `<div class="col-12 text-center py-5 text-muted fw-bold">Aucune tâche en cours pour le moment ! 🎉</div>`;
+            }
+        }
+
+        function actionTache(id, statut) { 
+            fetch(`${API_URL}?action=changerStatut&id=${id}&statut=${statut}`).then(() => { chargerEtAfficherTaches(); }); 
+        }
+
+        function fetchCollectionEtEchanges() {
+            if (userRole === 'admin') return;
+            fetch(`${API_URL}?action=getCollection&username=${encodeURIComponent(currentUser)}`)
+                .then(res => res.json())
+                .then(toutesLesCartes => {
+                    rawBoosterCardsGlobal = toutesLesCartes;
+                    const grid = document.getElementById('pokemonGrid');
+                    grid.innerHTML = ""; 
+                    myLocalOwnedIds = [];
+
+                    const mesCartes = toutesLesCartes.filter(row => {
+                        let fUser = row.Nom_Joueur || row.Nom || row.nom || row.Joueur || row.joueur || "";
+                        return fUser.toString().toLowerCase() === currentUser.toLowerCase();
+                    });
+
+                    mesCartes.forEach(c => {
+                        let trueImg = c.Image_URL || c.Image || "";
+                        let trueId = c.Pokemon_API_ID || c.ID || c.id || "";
+                        let lvl = c.Carte_Niveau || 1;
+                        let cardXp = parseInt(c.Carte_XP) || 0;
+                        let atqBonus = parseInt(c.Attaque_Bonus) || 0;
+                        let nrg = (c.Energie !== undefined && c.Energie !== "") ? parseInt(c.Energie) : 100;
+                        let cln = (c.Proprete !== undefined && c.Proprete !== "") ? parseInt(c.Proprete) : 100;
+
+                        let statutTexte = "Bon état";
+                        let statutColor = "#10D010";
+                        let glowStyleClass = "";
+                        
+                        let dMin = 10 + atqBonus;
+                        let dMax = 21 + atqBonus;
+
+                        if (nrg < 30 || cln < 30) {
+                            statutTexte = "État : Mauvais ⚠️";
+                            statutColor = "#FF007F";
+                            glowStyleClass = "glow-mauvais";
+                            dMin = Math.round(dMin * 0.66);
+                            dMax = Math.round(dMax * 0.66);
+                        } else if (nrg < 60 || cln < 60) {
+                            statutTexte = "État : Moyen ⏳";
+                            statutColor = "#FFF200";
+                            glowStyleClass = "glow-moyen";
+                        }
+
+                        myLocalOwnedIds.push(String(trueId));
+                        
+                        grid.innerHTML += `
+                            <div class="col text-center">
+                                <div class="pokemon-card-wrapper ${glowStyleClass} animate__animated animate__fadeIn" onclick="ouvrirFicheSoinRapide('${trueId}')">
+                                    <img src="${trueImg}" class="pokemon-card-img">
+                                </div>
+                                <div class="mt-1 small fw-bold mb-0" style="color: ${statutColor}; font-size:0.85rem;">
+                                    ⭐ NV.${lvl} | ⚔️ ${dMin}-${dMax}
+                                </div>
+                                <div class="fw-bold small" style="color: ${statutColor}; font-size:0.75rem;">
+                                    ${statutTexte}
+                                </div>
+                                <div class="small fw-bold text-info" style="font-size:0.72rem; line-height: 1.1;">
+                                    XP: ${cardXp} / 100
+                                </div>
+                                <div class="card-xp-mini-container">
+                                    <div class="card-xp-mini-bar" style="width: ${Math.min(100, cardXp)}%;"></div>
+                                </div>
+                            </div>`;
+                    });
+
+                    if (grid.innerHTML === "") {
+                        grid.innerHTML = `<div class="col-12 text-center py-5 text-muted fw-bold">Aucune carte... Complète tes tâches pour ouvrir ton premier booster ! 🏁</div>`;
+                    }
+                    
+                    renderMyTradeZone();
+                    if (document.getElementById('tradeTargetSelect').value !== "") {
+                        loadPartnerCollectionForTrade();
+                    }
+                });
+
+            fetch(`${API_URL}?action=getEchanges&username=${encodeURIComponent(currentUser)}`).then(res => res.json()).then(echanges => {
+                echanges.forEach(ex => {
+                    if (ex.Receveur === currentUser && ex.Statut === 'en_attente' && !checkedTrades.includes(ex.ID_Echange)) { 
+                        checkedTrades.push(ex.ID_Echange); 
+                        ouvrirLiveModalEchange(ex); 
+                    }
+                });
+            });
+        }
+
+        function ouvrirFicheSoinRapide(cardId) {
+            let c = rawBoosterCardsGlobal.find(card => (card.Pokemon_API_ID || card.ID).toString() === cardId.toString());
+            if(!c) return;
+            let nrg = parseInt(c.Energie) || 100;
+            let cln = parseInt(c.Proprete) || 100;
+            let condition = "BON";
+            if(nrg < 30 || cln < 30) condition = "MAUVAIS (Attaque réduite d'un tiers !)";
+            else if(nrg < 60 || cln < 60) condition = "MOYEN";
+
+            alert(`🔍 FICHE D'ENTRETIEN : ${c.Nom_Pokemon.toUpperCase()}\n---------------------------------\n🔋 Énergie : ${nrg}%\n🧼 Propreté : ${cln}%\n📈 État général : ${condition}\n📈 XP Carte : ${c.Carte_XP || 0} / 100\n\nRendez-vous dans la page "Centre de Soin" pour l'entretenir !`);
+        }
+
+        function initArenaEchanges() {
+            selectedMyCardId = null; selectedPartnerCardId = null;
+            document.getElementById('partnerTradeZone').innerHTML = `<div class="col-12 text-center text-muted py-5">Sélectionne un ami pour scanner ses cartes.</div>`;
+            renderMyTradeZone();
+        }
+
+        function renderMyTradeZone() {
+            const container = document.getElementById('myTradeZone'); 
+            if(!container) return;
+            container.innerHTML = "";
+            const mesCartes = rawBoosterCardsGlobal.filter(row => {
+                let fUser = row.Nom_Joueur || row.Nom || row.nom || row.Joueur || row.joueur || "";
+                return fUser.toString().toLowerCase() === currentUser.toLowerCase();
+            });
+            mesCartes.forEach(c => {
+                let trueImg = c.Image_URL || c.Image || "";
+                let trueId = c.Pokemon_API_ID || c.ID || c.id || "";
+                let isSel = selectedMyCardId === trueId ? 'selected' : '';
+                container.innerHTML += `
+                    <div class="col text-center">
+                        <div class="pokemon-card-wrapper ${isSel}" onclick="selectMyCardForTrade('${trueId}')">
+                            <img src="${trueImg}" class="pokemon-card-img">
+                        </div>
+                        <div class="small fw-bold mt-1 text-white">NV.${c.Carte_Niveau || 1} (XP: ${c.Carte_XP || 0}/100)</div>
+                    </div>`;
+            });
+        }
+
+        function loadPartnerCollectionForTrade() {
+            const targetFriend = document.getElementById('tradeTargetSelect').value;
+            const container = document.getElementById('partnerTradeZone'); container.innerHTML = "";
+            if (!targetFriend) { container.innerHTML = `<div class="col-12 text-center text-muted py-5">Sélectionne un ami pour scanner ses cartes.</div>`; return; }
+            const sesCartes = rawBoosterCardsGlobal.filter(row => {
+                let fUser = row.Nom_Joueur || row.Nom || row.nom || row.Joueur || row.joueur || "";
+                return fUser.toString().toLowerCase() === targetFriend.toLowerCase();
+            });
+            sesCartes.forEach(c => {
+                let trueImg = c.Image_URL || c.Image || "";
+                let trueId = c.Pokemon_API_ID || c.ID || c.id || "";
+                let isSel = selectedPartnerCardId === trueId ? 'selected' : '';
+                container.innerHTML += `<div class="col"><div class="pokemon-card-wrapper ${isSel}" onclick="selectPartnerCardForTrade('${trueId}')"><img src="${trueImg}" class="pokemon-card-img"></div></div>`;
+            });
+            if(sesCartes.length === 0) container.innerHTML = `<div class="col-12 text-center text-muted py-5">Cet ami n'a pas encore de cartes.</div>`;
+        }
+
+        function selectMyCardForTrade(id) { selectedMyCardId = id; renderMyTradeZone(); }
+        function selectPartnerCardForTrade(id) { selectedPartnerCardId = id; loadPartnerCollectionForTrade(); }
+
+        function proposerEchange() {
+            const cible = document.getElementById('tradeTargetSelect').value;
+            if (!cible || !selectedMyCardId || !selectedPartnerCardId) return alert("⚠️ Sélectionne un ami, une de tes cartes et une de ses cartes.");
+            fetch(`${API_URL}?action=creerEchange&demandeur=${encodeURIComponent(currentUser)}&receveur=${encodeURIComponent(cible)}&maCarteId=${selectedMyCardId}&saCarteId=${selectedPartnerCardId}`)
+                .then(() => { alert("🚀 Proposition d'échange envoyée !"); initArenaEchanges(); checkRealtimeUpdate(); });
+        }
+
+        function ouvrirLiveModalEchange(trade) {
+            document.getElementById('tradeDecisionText').innerText = `${trade.Demandeur} veut faire un échange ! Il t'offre sa carte en échange de la tienne.`;
+            let carteOfferteObj = rawBoosterCardsGlobal.find(c => (c.Pokemon_API_ID || c.ID || c.id || "").toString() === trade.Carte_Offerte_ID.toString());
+            let carteDemandeeObj = rawBoosterCardsGlobal.find(c => (c.Pokemon_API_ID || c.ID || c.id || "").toString() === trade.Carte_Demandee_ID.toString());
+            document.getElementById('decisionPartnerCardImg').src = carteOfferteObj ? (carteOfferteObj.Image_URL || carteOfferteObj.Image || "") : '';
+            document.getElementById('decisionMyCardImg').src = carteDemandeeObj ? (carteDemandeeObj.Image_URL || carteDemandeeObj.Image || "") : '';
+            const m = new bootstrap.Modal(document.getElementById('tradeDecisionModal'));
+            document.getElementById('btnAcceptTrade').onclick = () => repondreAuDeal(trade.ID_Echange, 'accepte', m);
+            document.getElementById('btnRefuseTrade').onclick = () => repondreAuDeal(trade.ID_Echange, 'refuse', m);
+            m.show();
+        }
+
+        function repondreAuDeal(id, dec, instance) { 
+            fetch(`${API_URL}?action=repondreEchange&id=${id}&statut=${dec}`)
+                .then(() => { 
+                    instance.hide(); 
+                    selectedMyCardId = null;
+                    selectedPartnerCardId = null;
+                    fetchCollectionEtEchanges(); 
+                    checkRealtimeUpdate(); 
+                }); 
+        }
+
+        function showNextRewardCard() {
+            if (pendingCards.length === 0) { rewardModalInstance.hide(); return; }
+            const c = pendingCards.shift();
+            document.getElementById('rewardCardImg').src = c.Image_URL;
+            document.getElementById('rewardCardName').innerText = c.Nom_Pokemon;
+            document.getElementById('rewardNextBtn').innerText = pendingCards.length > 0 ? "SUIVANT ! 🔥" : "FERMER ! 🕹️";
+            rewardModalInstance.show();
+        }
+
+        function nextRewardCard() { showNextRewardCard(); }
+        
+        function creerNouvelleTache() {
+            const desc = document.getElementById('taskDesc').value, xp = document.getElementById('taskXp').value, money = document.getElementById('taskMoney').value, assign = document.getElementById('taskAssignSelect').value;
+            fetch(`${API_URL}?action=ajouterTache&desc=${encodeURIComponent(desc)}&xp=${xp}&money=${money}&assign=${encodeURIComponent(assign)}`).then(() => { alert("Mission lancée !"); document.getElementById('taskDesc').value = ""; chargerEtAfficherTaches(); });
+        }
+        function creerMembreAdmin() {
+            const nom = document.getElementById('newMemberName').value; if(!nom) return;
+            fetch(`${API_URL}?action=creerMembre&nom=${encodeURIComponent(nom)}`).then(() => { alert("Joueur ajouté !"); document.getElementById('newMemberName').value = ""; fetchMembresPourListes(); });
+        }
+        function supprimerMembreAdmin(nom) {
+            if(confirm(`Voulez-vous vraiment supprimer définitivement le profil de ${nom} ?`)) {
+                fetch(`${API_URL}?action=supprimerMembre&nom=${encodeURIComponent(nom)}`).then(() => { alert("Joueur supprimé !"); fetchMembresPourListes(); });
+            }
+        }
+    </script>
+</body>
+</html>

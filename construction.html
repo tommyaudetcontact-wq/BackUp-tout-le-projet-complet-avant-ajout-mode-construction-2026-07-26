@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Brawl Tasks - Mode Construction</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --brawl-yellow: #FFF200;
+            --brawl-purple: #240046;
+            --brawl-blue: #00A6FF;
+            --brawl-pink: #FF007F;
+            --brawl-green: #10D010;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; touch-action: none; }
+
+        body, html {
+            font-family: 'Montserrat', sans-serif;
+            background: #120326; color: #fff;
+            margin: 0; padding: 0; overflow: hidden;
+            width: 100vw; height: 100vh; user-select: none;
+        }
+
+        .brawl-font { font-family: 'Luckiest Guy', cursive; -webkit-text-stroke: 1.5px #000; text-shadow: 2px 2px 0px #000; }
+        
+        #editor-wrapper {
+            position: relative; width: 100vw; height: 100vh;
+            display: flex; justify-content: center; align-items: center; background: #1a0933;
+        }
+
+        canvas { 
+            display: block; background: #182613; border: 4px solid var(--brawl-yellow); 
+            box-shadow: 0px 0px 25px rgba(0,0,0,0.8); touch-action: none;
+        }
+
+        .quick-tools-left {
+            position: absolute; top: 12px; left: 12px;
+            background: rgba(10, 5, 25, 0.92); border: 3px solid var(--brawl-yellow);
+            border-radius: 16px; padding: 8px 12px; display: flex; gap: 6px; align-items: center;
+            z-index: 20; box-shadow: 0px 6px 0px #000; touch-action: auto;
+            max-width: calc(100vw - 160px); flex-wrap: wrap;
+        }
+
+        .top-menu-container {
+            position: absolute; top: 12px; right: 12px;
+            z-index: 30; touch-action: auto;
+        }
+
+        .hamburger-btn {
+            font-size: 1.4rem; padding: 6px 14px;
+            background-color: var(--brawl-yellow); color: #000 !important;
+            border: 3px solid #000; border-radius: 12px; box-shadow: 0px 4px 0px #000;
+        }
+
+        .hamburger-dropdown {
+            position: absolute; top: 52px; right: 0;
+            background: rgba(10, 5, 25, 0.96); border: 3px solid var(--brawl-yellow);
+            border-radius: 16px; padding: 12px; display: none;
+            flex-direction: column; gap: 8px; box-shadow: 0px 8px 0px #000; min-width: 250px;
+            max-height: 80vh; overflow-y: auto !important; touch-action: pan-y !important;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .hamburger-dropdown * { touch-action: pan-y !important; }
+        .hamburger-dropdown.show { display: flex; }
+
+        .menu-divider { border-top: 2px solid var(--brawl-yellow); margin: 4px 0; }
+
+        .toolbar-bottom {
+            position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%);
+            background: rgba(10, 5, 25, 0.95); border: 3px solid var(--brawl-green);
+            border-radius: 16px; padding: 8px 20px; display: flex; gap: 15px; align-items: center;
+            z-index: 20; box-shadow: 0px 6px 0px #000; touch-action: auto;
+        }
+
+        .brawl-btn {
+            font-family: 'Luckiest Guy', cursive; color: white !important;
+            text-shadow: 2px 2px 0px #000; border: 3px solid #000;
+            border-radius: 12px; box-shadow: 0px 4px 0px #000;
+            font-size: 0.85rem; padding: 8px 12px; white-space: nowrap; text-align: left;
+        }
+
+        .brawl-btn:active { transform: translateY(2px); box-shadow: 0px 2px 0px #000; }
+        .brawl-btn.active { border-color: #fff !important; transform: scale(1.05); }
+
+        .btn-pink { background-color: var(--brawl-pink); }
+        .btn-yellow { background-color: var(--brawl-yellow); color: #000 !important; text-shadow: none; }
+        .btn-green { background-color: var(--brawl-green); }
+        .btn-blue { background-color: var(--brawl-blue); }
+
+        .cost-badge {
+            background: rgba(0, 0, 0, 0.8); border: 2px solid var(--brawl-green);
+            border-radius: 10px; padding: 6px 12px; font-size: 1rem; color: #10D010 !important; font-weight: 900;
+        }
+
+        #loadingOverlay {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(18, 3, 38, 0.9); z-index: 100;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+
+        #cornerDoorModal {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(10, 5, 25, 0.98); border: 4px solid var(--brawl-yellow);
+            border-radius: 20px; padding: 20px; z-index: 50; display: none;
+            flex-direction: column; align-items: center; gap: 10px;
+            box-shadow: 0px 10px 30px rgba(0,0,0,0.9); pointer-events: auto;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loadingOverlay">
+        <h2 class="brawl-font text-warning animate__animated animate__pulse animate__infinite">⏳ CHARGEMENT DU PLAN...</h2>
+    </div>
+
+    <div id="cornerDoorModal">
+        <h4 class="brawl-font text-warning text-center m-0">🚪 ORIENTATION DE LA PORTE</h4>
+        <p class="small text-light text-center m-0">Cette tuile touche plusieurs murs. Choisis où ouvrir :</p>
+        <div class="d-grid gap-2 w-100 mt-2">
+            <button class="btn brawl-btn btn-blue text-center" onclick="validerOrientationPorte('haut')">⬆️ HAUT</button>
+            <button class="btn brawl-btn btn-blue text-center" onclick="validerOrientationPorte('bas')">⬇️ BAS</button>
+            <button class="btn brawl-btn btn-blue text-center" onclick="validerOrientationPorte('gauche')">⬅️ GAUCHE</button>
+            <button class="btn brawl-btn btn-blue text-center" onclick="validerOrientationPorte('droite')">➡️ DROITE</button>
+            <button class="btn brawl-btn btn-green text-center" onclick="validerOrientationPorte('tous')">🔀 TOUS LES CÔTÉS</button>
+        </div>
+        <button class="btn brawl-btn btn-pink w-100 mt-2 text-center" onclick="annulerPorteCoin()">ANNULER ❌</button>
+    </div>
+
+    <div id="editor-wrapper">
+        <canvas id="gridCanvas"></canvas>
+
+        <div class="quick-tools-left">
+            <button id="btnUndo" onclick="undo()" class="btn brawl-btn btn-pink">↩️ UNDO</button>
+            <button id="btnRedo" onclick="redo()" class="btn brawl-btn btn-pink">↪️ REDO</button>
+            <button id="btnToolPan" onclick="setOutil('pan')" class="btn brawl-btn btn-blue">✋ DÉPLACER VUE</button>
+            <button onclick="zoomCamera(0.15)" class="btn brawl-btn btn-yellow">🔍 +</button>
+            <button onclick="zoomCamera(-0.15)" class="btn brawl-btn btn-yellow">🔍 -</button>
+        </div>
+
+        <div class="top-menu-container">
+            <button onclick="toggleHamburgerMenu()" class="btn hamburger-btn brawl-font">☰ MENU</button>
+            
+            <div id="hamburgerDropdown" class="hamburger-dropdown">
+                <span class="brawl-font text-warning text-center small mb-1">🛠️ OUTILS DE CONSTRUCTION</span>
+                <button id="btnToolPiece" onclick="setOutilMenu('piece')" class="btn brawl-btn btn-yellow active">🏠 PIÈCE</button>
+                <button id="btnToolCour" onclick="setOutilMenu('cour')" class="btn brawl-btn btn-green">🌱 GAZON</button>
+                <button id="btnToolAsphalte" onclick="setOutilMenu('asphalte')" class="btn brawl-btn btn-blue">🛣️ ASPHALTE</button>
+                <button id="btnToolPorte" onclick="setOutilMenu('porte')" class="btn brawl-btn btn-blue">🚪 PORTE</button>
+                <button id="btnToolMurMitoyen" onclick="setOutilMenu('toggle_mur')" class="btn brawl-btn btn-yellow">🧱 RETIRER / REMETTRE MUR</button>
+                <button id="btnToolMeuble" onclick="setOutilMenu('deplacer_meuble')" class="btn brawl-btn btn-yellow">🛋️ DEPLACER MEUBLE</button>
+                <button id="btnToolEffacer" onclick="setOutilMenu('effacer')" class="btn brawl-btn btn-pink">🗑️ RETIRER</button>
+                <button id="btnAgrandirTerrain" onclick="agrandirTerrain()" class="btn brawl-btn btn-green">📐 TERRAIN (+25% : 10$)</button>
+                <button onclick="resetCameraMenu()" class="btn brawl-btn btn-blue">🎯 RECENTRER VUE</button>
+
+                <div class="menu-divider"></div>
+
+                <button onclick="ouvrirModalChangerAppartementMenu()" class="btn brawl-btn btn-yellow">📁 CHANGER / CRÉER LOGEMENT</button>
+                <button onclick="validerEtSauvegarderConstruction()" class="btn brawl-btn btn-green">✅ SAUVEGARDER PLAN</button>
+                <button onclick="quitterModeConstruction()" class="btn brawl-btn btn-pink">🚪 QUITTER CONSTRUCTION</button>
+            </div>
+        </div>
+
+        <div class="toolbar-bottom">
+            <div class="cost-badge">💰 Coût : <span id="lblCoutTotal">0.00 $</span></div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="selectAptModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark border border-warning text-center p-4">
+                <h2 class="brawl-font text-warning mb-3">🏠 CHOISIR OU CRÉER UN APPARTEMENT</h2>
+                <div id="listeAppartementsContainer" class="d-grid gap-2 mb-3">
+                    <div class="text-warning py-3">⏳ Chargement de vos appartements...</div>
+                </div>
+                <button onclick="creerAppartementBouton()" class="btn brawl-btn btn-green py-2 text-center">
+                    ➕ ACHETER UN APPARTEMENT (20.00 $)
+                </button>
+                <button type="button" class="btn brawl-btn btn-pink mt-2 text-center" data-bs-dismiss="modal">ANNULER ❌</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var APPS_SCRIPT_WEBAPP_URL = window.APPS_SCRIPT_WEBAPP_URL || "https://script.google.com/macros/s/AKfycbw7GPlKb5au9RwFj-vPrj8-OjId3jbYposI-zkkCkjJDcL2qRypAhhC1wkdjxJZ9vmxHA/exec";
+        
+        const urlParams = new URLSearchParams(window.location.search);
+        let currentUser = urlParams.get('user') || localStorage.getItem('brawlUser') || "Joueur";
+        let currentAptId = urlParams.get('apt') || "apt_1";
+
+        const canvas = document.getElementById('gridCanvas');
+        const ctx = canvas.getContext('2d');
+        const GRID_SIZE = 40;
+        
+        // 1. TAILLE DE TERRAIN RÉDUITE DE 50% ET ALIGNÉE SUR LA GRILLE (1000 x 760 px)
+        let terrainW = 1000, terrainH = 760;
+
+        let outilActif = 'piece';
+        let piecesPlan = [];
+        let coursPlan = [];
+        let asphaltesPlan = [];
+        let portesPlan = [];
+        let meublesPlan = [];
+        let mursSupprimesPlan = []; 
+        let meubleSelectionne = null;
+        let porteEnAttenteCoin = null;
+
+        // SELECTION ET REDIMENSIONNEMENT DES PIÈCES
+        let pieceSelectionnee = null;
+        let poigneeActive = null; // 'nord', 'sud', 'est', 'ouest'
+        let pieceBackupResize = null;
+
+        let niveauAgrandissement = 0;
+        const PALIER_AGRANDISSEMENT = [10, 20, 40, 80];
+
+        let historyStack = [];
+        let redoStack = [];
+
+        function saveState() {
+            historyStack.push(JSON.stringify({
+                pieces: piecesPlan,
+                cours: coursPlan,
+                asphaltes: asphaltesPlan,
+                portes: portesPlan,
+                meubles: meublesPlan,
+                mursSupprimes: mursSupprimesPlan,
+                terrainW: terrainW,
+                terrainH: terrainH,
+                niveauAgrandissement: niveauAgrandissement
+            }));
+            redoStack = [];
+        }
+
+        function undo() {
+            if (historyStack.length === 0) return;
+            redoStack.push(JSON.stringify({
+                pieces: piecesPlan,
+                cours: coursPlan,
+                asphaltes: asphaltesPlan,
+                portes: portesPlan,
+                meubles: meublesPlan,
+                mursSupprimes: mursSupprimesPlan,
+                terrainW: terrainW,
+                terrainH: terrainH,
+                niveauAgrandissement: niveauAgrandissement
+            }));
+            let state = JSON.parse(historyStack.pop());
+            piecesPlan = state.pieces || [];
+            coursPlan = state.cours || [];
+            asphaltesPlan = state.asphaltes || [];
+            portesPlan = state.portes || [];
+            meublesPlan = state.meubles || [];
+            mursSupprimesPlan = state.mursSupprimes || [];
+            terrainW = state.terrainW || 1000;
+            terrainH = state.terrainH || 760;
+            niveauAgrandissement = state.niveauAgrandissement || 0;
+            pieceSelectionnee = null;
+            mettreAJourBoutonAgrandir();
+            dessinerGrille();
+        }
+
+        function redo() {
+            if (redoStack.length === 0) return;
+            historyStack.push(JSON.stringify({
+                pieces: piecesPlan,
+                cours: coursPlan,
+                asphaltes: asphaltesPlan,
+                portes: portesPlan,
+                meubles: meublesPlan,
+                mursSupprimes: mursSupprimesPlan,
+                terrainW: terrainW,
+                terrainH: terrainH,
+                niveauAgrandissement: niveauAgrandissement
+            }));
+            let state = JSON.parse(redoStack.pop());
+            piecesPlan = state.pieces || [];
+            coursPlan = state.cours || [];
+            asphaltesPlan = state.asphaltes || [];
+            portesPlan = state.portes || [];
+            meublesPlan = state.meubles || [];
+            mursSupprimesPlan = state.mursSupprimes || [];
+            terrainW = state.terrainW || 1000;
+            terrainH = state.terrainH || 760;
+            niveauAgrandissement = state.niveauAgrandissement || 0;
+            pieceSelectionnee = null;
+            mettreAJourBoutonAgrandir();
+            dessinerGrille();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'z') undo();
+            if (e.ctrlKey && e.key === 'y') redo();
+        });
+
+        let camera = { x: 0, y: 0, zoom: 1.0 };
+        let isPanning = false;
+        let startPanPos = { x: 0, y: 0 };
+        let touchPinchDist = null;
+
+        let nbCarresInitial = 0;
+        let startDragPos = null, currentDragPos = null;
+        let coutAjustement = 0.00;
+        let soldeJoueurActuel = 0.00;
+        let imagesCache = {};
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            dessinerGrille();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function toggleHamburgerMenu() {
+            let drop = document.getElementById('hamburgerDropdown');
+            if (drop) drop.classList.toggle('show');
+        }
+
+        function fermerHamburgerMenu() {
+            let drop = document.getElementById('hamburgerDropdown');
+            if (drop) drop.classList.remove('show');
+        }
+
+        function chargerImage(url) {
+            if (!url) return null;
+            if (imagesCache[url]) return imagesCache[url];
+            let img = new Image();
+            img.crossOrigin = "Anonymous";
+            img.src = url;
+            img.onload = () => dessinerGrille();
+            imagesCache[url] = img;
+            return img;
+        }
+
+        function chargerSoldeEnDirect() {
+            fetch(`${APPS_SCRIPT_WEBAPP_URL}?action=getArgentEtAchats&username=${encodeURIComponent(currentUser)}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data && data.success) {
+                        soldeJoueurActuel = parseFloat(data.argent) || 0.00;
+                        calculerCoutTotal();
+                    }
+                });
+        }
+
+        function setOutil(type) {
+            outilActif = type;
+            pieceSelectionnee = null;
+            poigneeActive = null;
+            document.querySelectorAll('.brawl-btn').forEach(btn => btn.classList.remove('active'));
+            if (type === 'pan') document.getElementById('btnToolPan').classList.add('active');
+            if (type === 'piece') document.getElementById('btnToolPiece').classList.add('active');
+            if (type === 'cour') document.getElementById('btnToolCour').classList.add('active');
+            if (type === 'asphalte') document.getElementById('btnToolAsphalte').classList.add('active');
+            if (type === 'porte') document.getElementById('btnToolPorte').classList.add('active');
+            if (type === 'toggle_mur') document.getElementById('btnToolMurMitoyen').classList.add('active');
+            if (type === 'deplacer_meuble') document.getElementById('btnToolMeuble').classList.add('active');
+            if (type === 'effacer') document.getElementById('btnToolEffacer').classList.add('active');
+            dessinerGrille();
+        }
+
+        function setOutilMenu(type) { setOutil(type); }
+        function resetCameraMenu() { resetCamera(); }
+        function ouvrirModalChangerAppartementMenu() { ouvrirModalChangerAppartement(); }
+
+        function zoomCamera(delta) {
+            camera.zoom = Math.max(0.4, Math.min(2.5, camera.zoom + delta));
+            dessinerGrille();
+        }
+
+        function resetCamera() {
+            camera.x = canvas.width / 2 - (terrainW * camera.zoom) / 2;
+            camera.y = canvas.height / 2 - (terrainH * camera.zoom) / 2;
+            camera.zoom = 1.0;
+            dessinerGrille();
+        }
+
+        function snapToGrid(val) { return Math.floor(val / GRID_SIZE) * GRID_SIZE; }
+
+        function agrandirTerrain() {
+            if (niveauAgrandissement >= PALIER_AGRANDISSEMENT.length) {
+                alert("⛔ Taille maximale de terrain déjà atteinte !");
+                return;
+            }
+
+            let prix = PALIER_AGRANDISSEMENT[niveauAgrandissement];
+
+            if (confirm(`Agrandir le terrain de +25% pour ${prix.toFixed(2)} $ ?`)) {
+                if (soldeJoueurActuel < prix) {
+                    alert(`⛔ Solde insuffisant ! Tu as besoin de ${prix.toFixed(2)} $.`);
+                    return;
+                }
+
+                saveState();
+                terrainW = snapToGrid(Math.round(terrainW * 1.25));
+                terrainH = snapToGrid(Math.round(terrainH * 1.25));
+                niveauAgrandissement++;
+
+                mettreAJourBoutonAgrandir();
+                dessinerGrille();
+            }
+        }
+
+        function mettreAJourBoutonAgrandir() {
+            let btn = document.getElementById('btnAgrandirTerrain');
+            if (!btn) return;
+            if (niveauAgrandissement < PALIER_AGRANDISSEMENT.length) {
+                btn.innerText = `📐 TERRAIN (+25% : ${PALIER_AGRANDISSEMENT[niveauAgrandissement]}$)`;
+            } else {
+                btn.innerText = `📐 TERRAIN MAX (100%)`;
+                btn.classList.add('disabled');
+            }
+        }
+
+        function calculerSurfaceActuelleCarres() {
+            let total = 0;
+            piecesPlan.forEach(p => total += (p.w / GRID_SIZE) * (p.h / GRID_SIZE));
+            coursPlan.forEach(c => total += (c.w / GRID_SIZE) * (c.h / GRID_SIZE));
+            asphaltesPlan.forEach(a => total += (a.w / GRID_SIZE) * (a.h / GRID_SIZE));
+            return total;
+        }
+
+        function calculerCoutTotal() {
+            let nbCarresActuels = calculerSurfaceActuelleCarres();
+            let diff = nbCarresActuels - nbCarresInitial;
+
+            let coutExtensionTerrain = 0;
+            for (let i = 0; i < niveauAgrandissement; i++) {
+                coutExtensionTerrain += PALIER_AGRANDISSEMENT[i];
+            }
+
+            if (diff > 0) coutAjustement = (diff * 0.05) + coutExtensionTerrain;
+            else if (diff < 0) coutAjustement = (diff * 0.03) + coutExtensionTerrain;
+            else coutAjustement = coutExtensionTerrain;
+
+            let lbl = document.getElementById('lblCoutTotal');
+            if (lbl) {
+                if (coutAjustement > 0) {
+                    lbl.innerText = `+${coutAjustement.toFixed(2)} $ (Solde : ${soldeJoueurActuel.toFixed(2)} $)`;
+                    lbl.style.color = (coutAjustement > soldeJoueurActuel) ? "#FF007F" : "#10D010";
+                } else if (coutAjustement < 0) {
+                    lbl.innerText = `Remboursement : ${Math.abs(coutAjustement).toFixed(2)} $`;
+                    lbl.style.color = "#00A6FF";
+                } else {
+                    lbl.innerText = `0.00 $ (Inchangé)`;
+                    lbl.style.color = "#10D010";
+                }
+            }
+        }
+
+        function chargerAppartementExistant() {
+            let url = `${APPS_SCRIPT_WEBAPP_URL}?action=chargerAppartement&username=${encodeURIComponent(currentUser)}&aptId=${encodeURIComponent(currentAptId)}`;
+
+            fetch(url)
+                .then(res => res.json())
+                .then(data => {
+                    let overlay = document.getElementById('loadingOverlay');
+                    if (overlay) overlay.style.display = 'none';
+                    
+                    if (data && data.success) {
+                        if (data.meubles && Array.isArray(data.meubles)) meublesPlan = data.meubles;
+                        if (data.structureTerrain) {
+                            let st = typeof data.structureTerrain === 'string' ? JSON.parse(data.structureTerrain) : data.structureTerrain;
+                            if (st) {
+                                terrainW = snapToGrid(st.largeur || 1000);
+                                terrainH = snapToGrid(st.hauteur || 760);
+                                piecesPlan = st.pieces || [];
+                                coursPlan = st.cours || [];
+                                asphaltesPlan = st.asphaltes || [];
+                                portesPlan = st.portes || [];
+                                mursSupprimesPlan = st.mursSupprimes || [];
+                                niveauAgrandissement = st.niveauAgrandissement || 0;
+                            }
+                        }
+                    }
+                    nbCarresInitial = calculerSurfaceActuelleCarres();
+                    mettreAJourBoutonAgrandir();
+                    resizeCanvas();
+                    resetCamera();
+                    chargerSoldeEnDirect();
+                })
+                .catch(() => {
+                    let overlay = document.getElementById('loadingOverlay');
+                    if (overlay) overlay.style.display = 'none';
+                    resizeCanvas();
+                    resetCamera();
+                    chargerSoldeEnDirect();
+                });
+        }
+
+        function dessinerGrille() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.save();
+            ctx.translate(camera.x, camera.y);
+            ctx.scale(camera.zoom, camera.zoom);
+
+            ctx.fillStyle = "#1b1126"; 
+            ctx.fillRect(0, 0, terrainW, terrainH);
+
+// --- REMPLACER LE BLOC BASSIN / GAZON DANS dessinerGrille() ---
+
+// GAZON UNIFIÉ (Sans lignes de démarcation)
+if (Array.isArray(coursPlan) && coursPlan.length > 0) {
+    ctx.save();
+    ctx.beginPath();
+    coursPlan.forEach((c) => {
+        ctx.rect(c.x, c.y, c.w, c.h);
+    });
+    ctx.fillStyle = "#2e7d32";
+    ctx.fill();
+    ctx.restore();
+}
+            // ASPHALTE
+            asphaltesPlan.forEach((a) => {
+                ctx.fillStyle = "#37474f"; ctx.fillRect(a.x, a.y, a.w, a.h);
+                ctx.strokeStyle = "#78909c"; ctx.lineWidth = 2; ctx.strokeRect(a.x, a.y, a.w, a.h);
+            });
+
+            // GRILLE TRAME
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.08)"; ctx.lineWidth = 1;
+            for (let x = 0; x <= terrainW; x += GRID_SIZE) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, terrainH); ctx.stroke(); }
+            for (let y = 0; y <= terrainH; y += GRID_SIZE) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(terrainW, y); ctx.stroke(); }
+
+            // PIÈCES
+            piecesPlan.forEach((p, idx) => {
+                ctx.fillStyle = (pieceSelectionnee === p) ? "rgba(0, 255, 200, 0.45)" : "rgba(0, 166, 255, 0.35)"; 
+                ctx.fillRect(p.x, p.y, p.w, p.h);
+                ctx.strokeStyle = (pieceSelectionnee === p) ? "#00FFC8" : "#FFF200"; 
+                ctx.lineWidth = 4; 
+                ctx.strokeRect(p.x, p.y, p.w, p.h);
+                
+                ctx.fillStyle = "#fff"; ctx.font = "bold 14px Montserrat";
+                ctx.fillText(`Pièce ${idx + 1}`, p.x + 10, p.y + 25);
+
+                // DESSINER LES POIGNÉES DE REDIMENSIONNEMENT SUR LA PIÈCE SÉLECTIONNÉE
+                if (pieceSelectionnee === p && outilActif === 'piece') {
+                    dessinerPoigneesPiece(p);
+                }
+            });
+
+            // MURS MITOYENS RETIRÉS
+            mursSupprimesPlan.forEach(ms => {
+                ctx.save();
+                ctx.strokeStyle = "#FF007F"; ctx.lineWidth = 4;
+                ctx.setLineDash([8, 8]);
+                ctx.beginPath(); ctx.moveTo(ms.x1, ms.y1); ctx.lineTo(ms.x2, ms.y2); ctx.stroke();
+                ctx.restore();
+            });
+
+            // PORTES
+            portesPlan.forEach(pt => {
+                ctx.fillStyle = "rgba(0, 166, 255, 0.6)"; ctx.fillRect(pt.x, pt.y, pt.w, pt.h);
+                ctx.strokeStyle = "#FF007F"; ctx.lineWidth = 3;
+                ctx.strokeRect(pt.x, pt.y, pt.w, pt.h);
+            });
+
+            // MEUBLES
+            meublesPlan.forEach(m => {
+                let img = chargerImage(m.url);
+                let w = (m.w || 60) * (m.scale || 1);
+                let h = (m.h || 60) * (m.scale || 1);
+
+                ctx.save();
+                ctx.translate(m.x, m.y);
+                ctx.rotate((m.rotation || 0) * Math.PI / 180);
+
+                if (img && img.complete && img.naturalWidth !== 0) {
+                    ctx.drawImage(img, -w / 2, -h / 2, w, h);
+                } else {
+                    ctx.fillStyle = "#ff7043"; ctx.fillRect(-w / 2, -h / 2, w, h);
+                }
+
+                if (meubleSelectionne === m) {
+                    ctx.strokeStyle = "#10D010"; ctx.lineWidth = 3; ctx.strokeRect(-w / 2, -h / 2, w, h);
+                }
+                ctx.restore();
+            });
+
+            // APERÇU TRACÉ EN COURS
+            if (startDragPos && currentDragPos && !poigneeActive) {
+                let x = Math.min(startDragPos.x, currentDragPos.x);
+                let y = Math.min(startDragPos.y, currentDragPos.y);
+                let w = Math.abs(currentDragPos.x - startDragPos.x);
+                let h = Math.abs(currentDragPos.y - startDragPos.y);
+                ctx.fillStyle = outilActif === 'piece' ? "rgba(16, 208, 16, 0.4)" : (outilActif === 'asphalte' ? "rgba(120, 144, 156, 0.5)" : "rgba(76, 175, 80, 0.5)");
+                ctx.fillRect(x, y, w, h);
+            }
+
+            // BORDURE TERRAIN (ALIGNÉE EXACTEMENT SUR LA TRAME DE TUILES)
+            ctx.strokeStyle = "#FFF200"; ctx.lineWidth = 5;
+            ctx.strokeRect(0, 0, terrainW, terrainH);
+
+            ctx.restore();
+
+            calculerCoutTotal();
+        }
+
+        // DESSINNER LES 4 POIGNÉES DE REDIMENSIONNEMENT
+        function dessinerPoigneesPiece(p) {
+            let s = 14; // Taille de la poignée
+            ctx.fillStyle = "#00A6FF";
+            ctx.strokeStyle = "#FFFFFF";
+            ctx.lineWidth = 2;
+
+            let poignees = [
+                { x: p.x + p.w / 2, y: p.y },          // Nord
+                { x: p.x + p.w / 2, y: p.y + p.h },    // Sud
+                { x: p.x, y: p.y + p.h / 2 },          // Ouest
+                { x: p.x + p.w, y: p.y + p.h / 2 }     // Est
+            ];
+
+            poignees.forEach(pt => {
+                ctx.fillRect(pt.x - s / 2, pt.y - s / 2, s, s);
+                ctx.strokeRect(pt.x - s / 2, pt.y - s / 2, s, s);
+            });
+        }
+
+        function ObtenirCoordsMonde(e) {
+            let rect = canvas.getBoundingClientRect();
+            let clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            let clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+            let worldX = (clientX - rect.left - camera.x) / camera.zoom;
+            let worldY = (clientY - rect.top - camera.y) / camera.zoom;
+
+            return {
+                rawX: worldX,
+                rawY: worldY,
+                x: snapToGrid(worldX),
+                y: snapToGrid(worldY)
+            };
+        }
+
+        function verifierChevauchement(r1, r2) {
+            return !(r2.x >= r1.x + r1.w || 
+                     r2.x + r2.w <= r1.x || 
+                     r2.y >= r1.y + r1.h || 
+                     r2.y + r2.h <= r1.y);
+        }
+
+        // OBTENIR LA POIGNÉE DE REDIMENSIONNEMENT SURVOLÉE/TOUCHÉE
+        function obtenirPoigneeSurvolee(piece, rawX, rawY) {
+            if (!piece) return null;
+            let tol = 20 / camera.zoom;
+
+            let n = { x: piece.x + piece.w / 2, y: piece.y };
+            let s = { x: piece.x + piece.w / 2, y: piece.y + piece.h };
+            let o = { x: piece.x, y: piece.y + piece.h / 2 };
+            let e = { x: piece.x + piece.w, y: piece.y + piece.h / 2 };
+
+            if (Math.hypot(rawX - n.x, rawY - n.y) < tol) return 'nord';
+            if (Math.hypot(rawX - s.x, rawY - s.y) < tol) return 'sud';
+            if (Math.hypot(rawX - o.x, rawY - o.y) < tol) return 'ouest';
+            if (Math.hypot(rawX - e.x, rawY - e.y) < tol) return 'est';
+
+            return null;
+        }
+
+// Déclarations des variables de drag/move pour la pièce
+let isDraggingPiece = false;
+let offsetDragPiece = { x: 0, y: 0 };
+let pieceBackupPos = null;
+
+function demarrerTrace(e) {
+    if (e.target.closest('#hamburgerDropdown') || e.target.closest('.top-menu-container')) return;
+
+    if (e.button === 1 || outilActif === 'pan' || (e.touches && e.touches.length === 2)) {
+        isPanning = true;
+        let clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        let clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        startPanPos = { x: clientX - camera.x, y: clientY - camera.y };
+        return;
+    }
+
+    let pos = ObtenirCoordsMonde(e);
+
+    if (outilActif === 'piece') {
+        // 1. Détecter si on clique sur une poignée de redimensionnement de la pièce sélectionnée
+        if (pieceSelectionnee) {
+            let pType = obtenirPoigneeSurvolee(pieceSelectionnee, pos.rawX, pos.rawY);
+            if (pType) {
+                poigneeActive = pType;
+                pieceBackupResize = { ...pieceSelectionnee };
+                saveState();
+                return;
+            }
+
+            // 2. Détecter si on clique À L'INTÉRIEUR de la pièce sélectionnée pour la DÉPLACER (DRAG)
+            if (pos.rawX >= pieceSelectionnee.x && pos.rawX <= pieceSelectionnee.x + pieceSelectionnee.w &&
+                pos.rawY >= pieceSelectionnee.y && pos.rawY <= pieceSelectionnee.y + pieceSelectionnee.h) {
+                
+                isDraggingPiece = true;
+                offsetDragPiece = {
+                    x: pos.x - pieceSelectionnee.x,
+                    y: pos.y - pieceSelectionnee.y
+                };
+                pieceBackupPos = { x: pieceSelectionnee.x, y: pieceSelectionnee.y };
+                saveState();
+                return;
+            }
+        }
+
+        // 3. Détecter si on sélectionne une AUTRE pièce existante
+        let pieceTouchee = piecesPlan.find(p => pos.rawX >= p.x && pos.rawX <= p.x + p.w && pos.rawY >= p.y && pos.rawY <= p.y + p.h);
+        if (pieceTouchee) {
+            pieceSelectionnee = pieceTouchee;
+            dessinerGrille();
+            return;
+        }
+
+        // 4. Sinon, désélectionner et démarrer le tracé d'une nouvelle pièce
+        pieceSelectionnee = null;
+        startDragPos = { x: pos.x, y: pos.y };
+        currentDragPos = { x: pos.x, y: pos.y };
+    } 
+    else if (outilActif === 'cour' || outilActif === 'asphalte') {
+        startDragPos = { x: pos.x, y: pos.y };
+        currentDragPos = { x: pos.x, y: pos.y };
+    } 
+    else if (outilActif === 'porte') {
+        ajouterPorteIntelligente(pos.x, pos.y);
+    } 
+    else if (outilActif === 'toggle_mur') {
+        basculerMurMitoyen(pos.rawX, pos.rawY);
+    } 
+    else if (outilActif === 'effacer') {
+        saveState();
+        piecesPlan = piecesPlan.filter(p => !(pos.rawX >= p.x && pos.rawX <= p.x + p.w && pos.rawY >= p.y && pos.rawY <= p.y + p.h));
+        coursPlan = coursPlan.filter(c => !(pos.rawX >= c.x && pos.rawX <= c.x + c.w && pos.rawY >= c.y && pos.rawY <= c.y + c.h));
+        asphaltesPlan = asphaltesPlan.filter(a => !(pos.rawX >= a.x && pos.rawX <= a.x + a.w && pos.rawY >= a.y && pos.rawY <= a.y + a.h));
+        portesPlan = portesPlan.filter(pt => !(pos.x === pt.x && pos.y === pt.y));
+        meublesPlan = meublesPlan.filter(m => Math.hypot(m.x - pos.rawX, m.y - pos.rawY) > 40);
+        pieceSelectionnee = null;
+        dessinerGrille();
+    }
+}
+
+function deplacerTrace(e) {
+    if (isPanning) {
+        if (e.cancelable) e.preventDefault();
+        let clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        let clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        camera.x = clientX - startPanPos.x;
+        camera.y = clientY - startPanPos.y;
+        dessinerGrille();
+        return;
+    }
+
+    let pos = ObtenirCoordsMonde(e);
+
+    // LOGIQUE DE DÉPLACEMENT DE LA PIÈCE (DRAG)
+    if (isDraggingPiece && pieceSelectionnee) {
+        if (e.cancelable) e.preventDefault();
+
+        let testX = pos.x - offsetDragPiece.x;
+        let testY = pos.y - offsetDragPiece.y;
+
+        // Limites du terrain
+        if (testX >= 0 && testY >= 0 && testX + pieceSelectionnee.w <= terrainW && testY + pieceSelectionnee.h <= terrainH) {
+            let pieceTest = { id: pieceSelectionnee.id, x: testX, y: testY, w: pieceSelectionnee.w, h: pieceSelectionnee.h };
+            
+            // Vérifier qu'on ne passe PAS par-dessus une autre pièce
+            let chevauchement = piecesPlan.some(pOther => pOther.id !== pieceSelectionnee.id && verifierChevauchement(pieceTest, pOther));
+
+            if (!chevauchement) {
+                pieceSelectionnee.x = testX;
+                pieceSelectionnee.y = testY;
+                dessinerGrille();
+            }
+        }
+        return;
+    }
+
+    // LOGIQUE DE REDIMENSIONNEMENT PAR POIGNÉE
+    if (poigneeActive && pieceSelectionnee) {
+        if (e.cancelable) e.preventDefault();
+        let p = pieceSelectionnee;
+        let gridMin = GRID_SIZE * 2;
+
+        let testX = p.x, testY = p.y, testW = p.w, testH = p.h;
+
+        if (poigneeActive === 'est') {
+            testW = Math.max(gridMin, pos.x + GRID_SIZE - p.x);
+        } else if (poigneeActive === 'ouest') {
+            let newX = Math.min(pos.x, p.x + p.w - gridMin);
+            testW = (p.x + p.w) - newX;
+            testX = newX;
+        } else if (poigneeActive === 'sud') {
+            testH = Math.max(gridMin, pos.y + GRID_SIZE - p.y);
+        } else if (poigneeActive === 'nord') {
+            let newY = Math.min(pos.y, p.y + p.h - gridMin);
+            testH = (p.y + p.h) - newY;
+            testY = newY;
+        }
+
+        if (testX >= 0 && testY >= 0 && testX + testW <= terrainW && testY + testH <= terrainH) {
+            let pieceTest = { id: p.id, x: testX, y: testY, w: testW, h: testH };
+            let chevauchement = piecesPlan.some(pOther => pOther.id !== p.id && verifierChevauchement(pieceTest, pOther));
+
+            if (!chevauchement) {
+                p.x = testX; p.y = testY; p.w = testW; p.h = testH;
+                dessinerGrille();
+            }
+        }
+        return;
+    }
+
+    if (outilActif === 'deplacer_meuble' && meubleSelectionne) {
+        if (e.cancelable) e.preventDefault();
+        meubleSelectionne.x = pos.x;
+        meubleSelectionne.y = pos.y;
+        dessinerGrille();
+        return;
+    }
+
+    if (!startDragPos) return;
+    if (e.cancelable) e.preventDefault();
+    currentDragPos = { x: pos.x, y: pos.y };
+    dessinerGrille();
+}
+
+function terminerTrace() {
+    if (isPanning) { isPanning = false; return; }
+
+    if (isDraggingPiece) {
+        isDraggingPiece = false;
+        pieceBackupPos = null;
+        dessinerGrille();
+        return;
+    }
+
+    if (poigneeActive) {
+        poigneeActive = null;
+        pieceBackupResize = null;
+        dessinerGrille();
+        return;
+    }
+
+    if (startDragPos && currentDragPos) {
+        let x = Math.min(startDragPos.x, currentDragPos.x);
+        let y = Math.min(startDragPos.y, currentDragPos.y);
+        let w = Math.abs(currentDragPos.x - startDragPos.x);
+        let h = Math.abs(currentDragPos.y - startDragPos.y);
+
+        let tailleMinimale = GRID_SIZE * 2;
+
+        if (outilActif === 'piece') {
+            if (w >= tailleMinimale && h >= tailleMinimale) {
+                let nouvellePiece = { id: 'p_' + Date.now(), x, y, w, h };
+
+                let chevauchement = piecesPlan.some(pExistante => verifierChevauchement(nouvellePiece, pExistante));
+
+                if (chevauchement) {
+                    alert("⛔ Impossible de créer une pièce par-dessus une autre pièce existante !");
+                } else {
+                    saveState();
+                    piecesPlan.push(nouvellePiece);
+                    pieceSelectionnee = nouvellePiece;
+                }
+            } else if (w > 0 || h > 0) {
+                alert("📏 Une pièce doit faire au minimum 2 tuiles par 2 tuiles (80 × 80 px) !");
+            }
+        } else if (outilActif === 'cour') {
+            if (w >= GRID_SIZE && h >= GRID_SIZE) {
+                saveState();
+                coursPlan.push({ x, y, w, h });
+            }
+        } else if (outilActif === 'asphalte') {
+            if (w >= GRID_SIZE && h >= GRID_SIZE) {
+                saveState();
+                asphaltesPlan.push({ x, y, w, h });
+            }
+        }
+    }
+
+    startDragPos = null; 
+    currentDragPos = null; 
+    meubleSelectionne = null;
+    dessinerGrille();
+}
+        function ajouterPorteIntelligente(tileX, tileY) {
+            let mursTouches = [];
+
+            piecesPlan.forEach(p => {
+                if (tileY === p.y && tileX >= p.x && tileX < p.x + p.w) mursTouches.push('haut');
+                if (tileY === p.y + p.h - GRID_SIZE && tileX >= p.x && tileX < p.x + p.w) mursTouches.push('bas');
+                if (tileX === p.x && tileY >= p.y && tileY < p.y + p.h) mursTouches.push('gauche');
+                if (tileX === p.x + p.w - GRID_SIZE && tileY >= p.y && tileY < p.y + p.h) mursTouches.push('droite');
+            });
+
+            let bordsUniques = [...new Set(mursTouches)];
+
+            if (bordsUniques.length === 0) {
+                alert("🚪 Une porte doit obligatoirement être placée sur un mur d'une pièce !");
+                return;
+            }
+
+            if (bordsUniques.length === 1) {
+                saveState();
+                portesPlan.push({ x: tileX, y: tileY, w: GRID_SIZE, h: GRID_SIZE, cote: bordsUniques[0] });
+                dessinerGrille();
+            } else {
+                porteEnAttenteCoin = { x: tileX, y: tileY, w: GRID_SIZE, h: GRID_SIZE };
+                document.getElementById('cornerDoorModal').style.display = 'flex';
+            }
+        }
+
+        function validerOrientationPorte(coteChoisi) {
+            if (!porteEnAttenteCoin) return;
+            saveState();
+            portesPlan.push({ x: porteEnAttenteCoin.x, y: porteEnAttenteCoin.y, w: GRID_SIZE, h: GRID_SIZE, cote: coteChoisi });
+            porteEnAttenteCoin = null;
+            document.getElementById('cornerDoorModal').style.display = 'none';
+            dessinerGrille();
+        }
+
+        function annulerPorteCoin() {
+            porteEnAttenteCoin = null;
+            document.getElementById('cornerDoorModal').style.display = 'none';
+        }
+
+        function basculerMurMitoyen(clickX, clickY) {
+            for (let i = 0; i < piecesPlan.length; i++) {
+                for (let j = 0; j < piecesPlan.length; j++) {
+                    if (i === j) continue;
+                    let p1 = piecesPlan[i];
+                    let p2 = piecesPlan[j];
+
+                    if (Math.abs((p1.x + p1.w) - p2.x) < 15) {
+                        let jonctionX = p1.x + p1.w;
+                        let minY = Math.max(p1.y, p2.y);
+                        let maxY = Math.min(p1.y + p1.h, p2.y + p2.h);
+
+                        if (minY < maxY && Math.abs(clickX - jonctionX) < 40 && clickY >= minY && clickY <= maxY) {
+                            saveState();
+                            let idx = mursSupprimesPlan.findIndex(m => Math.abs(m.x1 - jonctionX) < 15 && m.y1 === minY && m.y2 === maxY);
+                            if (idx !== -1) mursSupprimesPlan.splice(idx, 1);
+                            else mursSupprimesPlan.push({ x1: jonctionX, y1: minY, x2: jonctionX, y2: maxY, dir: 'V' });
+                            dessinerGrille();
+                            return;
+                        }
+                    }
+
+                    if (Math.abs((p1.y + p1.h) - p2.y) < 15) {
+                        let jonctionY = p1.y + p1.h;
+                        let minX = Math.max(p1.x, p2.x);
+                        let maxX = Math.min(p1.x + p1.w, p2.x + p2.w);
+
+                        if (minX < maxX && Math.abs(clickY - jonctionY) < 40 && clickX >= minX && clickX <= maxX) {
+                            saveState();
+                            let idx = mursSupprimesPlan.findIndex(m => Math.abs(m.y1 - jonctionY) < 15 && m.x1 === minX && m.x2 === maxX);
+                            if (idx !== -1) mursSupprimesPlan.splice(idx, 1);
+                            else mursSupprimesPlan.push({ x1: minX, y1: jonctionY, x2: maxX, y2: jonctionY, dir: 'H' });
+                            dessinerGrille();
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            let zoomFactor = e.deltaY < 0 ? 0.1 : -0.1;
+            zoomCamera(zoomFactor);
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 2) {
+                e.preventDefault();
+                let dist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                if (touchPinchDist) {
+                    let diff = dist - touchPinchDist;
+                    zoomCamera(diff * 0.005);
+                }
+                touchPinchDist = dist;
+            } else {
+                deplacerTrace(e);
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', () => { touchPinchDist = null; terminerTrace(); });
+
+        canvas.addEventListener('mousedown', demarrerTrace);
+        canvas.addEventListener('mousemove', deplacerTrace);
+        canvas.addEventListener('mouseup', terminerTrace);
+
+        canvas.addEventListener('touchstart', (e) => { 
+            if (e.touches.length === 1 && e.cancelable) e.preventDefault(); 
+            demarrerTrace(e); 
+        }, { passive: false });
+
+        function validerEtSauvegarderConstruction() {
+            if (coutAjustement > 0 && coutAjustement > soldeJoueurActuel) {
+                alert(`⛔ Fonds insuffisants ! Cette modification coûte ${coutAjustement.toFixed(2)} $, mais ton solde est de ${soldeJoueurActuel.toFixed(2)} $.`);
+                return;
+            }
+
+            let planData = { 
+                largeur: terrainW, 
+                hauteur: terrainH, 
+                pieces: piecesPlan, 
+                cours: coursPlan,
+                asphaltes: asphaltesPlan,
+                portes: portesPlan,
+                mursSupprimes: mursSupprimesPlan,
+                niveauAgrandissement: niveauAgrandissement
+            };
+
+            let payload = { 
+                action: 'sauvegarderPlanConstruction', 
+                username: currentUser, 
+                aptId: currentAptId, 
+                donneesPlan: JSON.stringify(planData),
+                meubles: JSON.stringify(meublesPlan),
+                coutConstruction: coutAjustement 
+            };
+
+            fetch(APPS_SCRIPT_WEBAPP_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    let msg = (coutAjustement < 0) ? `✅ Plan sauvegardé ! Remboursement de ${Math.abs(coutAjustement).toFixed(2)} $ crédité !` : "✅ Plan et meubles sauvegardés !";
+                    alert(msg);
+                    quitterModeConstruction();
+                } else alert("⚠️ " + (data.error || "Erreur de sauvegarde."));
+            })
+            .catch(() => alert("⚠️ Erreur réseau."));
+        }
+
+        function ouvrirModalChangerAppartement() {
+            let selectModal = new bootstrap.Modal(document.getElementById('selectAptModal'));
+            selectModal.show();
+            chargerListeAppartementsUI();
+        }
+
+        function chargerListeAppartementsUI() {
+            let container = document.getElementById('listeAppartementsContainer');
+            container.innerHTML = `<div class="text-warning py-3">⏳ Chargement de vos appartements...</div>`;
+
+            fetch(`${APPS_SCRIPT_WEBAPP_URL}?action=getListeAppartements&username=${encodeURIComponent(currentUser)}`)
+                .then(res => res.json())
+                .then(data => {
+                    container.innerHTML = "";
+                    if (data && data.success && Array.isArray(data.appartements) && data.appartements.length > 0) {
+                        data.appartements.forEach(apt => {
+                            let label = apt.nomAppart || apt.aptId.replace('apt_', 'Appartement #');
+                            let activeClass = (apt.aptId === currentAptId) ? 'btn-green' : 'btn-yellow';
+                            container.innerHTML += `
+                                <button onclick="changerAppartementSelection('${apt.aptId}')" class="btn brawl-btn ${activeClass} py-3 fs-5 text-center">
+                                    🔑 ${label.toUpperCase()} ${(apt.aptId === currentAptId) ? ' (ACTIF)' : ''}
+                                </button>`;
+                        });
+                    }
+                });
+        }
+
+        function changerAppartementSelection(aptId) {
+            window.location.href = `construction.html?user=${encodeURIComponent(currentUser)}&apt=${encodeURIComponent(aptId)}`;
+        }
+
+        function creerAppartementBouton() {
+            if (!confirm("Acheter un nouvel appartement pour 20.00 $ ?")) return;
+
+            fetch(APPS_SCRIPT_WEBAPP_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: 'creerNouvelAppartement', username: currentUser })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert(`✅ Nouveau logement débloqué !`);
+                    changerAppartementSelection(data.aptId);
+                } else alert("⚠️ " + (data.error || "Erreur lors de la création."));
+            })
+            .catch(() => alert("⚠️ Erreur réseau."));
+        }
+
+        function quitterModeConstruction() { 
+            window.location.href = `appartement.html?user=${encodeURIComponent(currentUser)}&apt=${encodeURIComponent(currentAptId)}`; 
+        }
+
+        chargerAppartementExistant();
+    </script>
+</body>
+</html>
